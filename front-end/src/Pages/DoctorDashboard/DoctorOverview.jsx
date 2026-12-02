@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Avatar from '../../Components/ui/Avatar';
-import { useDoctorData, to12, hhmm, C, card, pill, btn, STATUS_UI } from './DoctorDashboard';
+import { useDoctorData, to12, hhmm, toMin, C, card, pill, btn, STATUS_UI } from './DoctorDashboard';
 
 export default function DoctorOverview() {
-  const { today, appointments, profile, loading } = useDoctorData();
+  const { today, appointments, profile, schedules, loading } = useDoctorData();
   const [demoView, setDemoView] = useState(false);
 
   const list = demoView
@@ -16,9 +16,22 @@ export default function DoctorOverview() {
     : (today.length ? today : appointments.slice(0, 5));
 
   const bookedCount = list.length;
-  const totalSlots = Math.max(8, bookedCount + 5);
-  const remaining = Math.max(0, totalSlots - bookedCount);
-  const pct = Math.min(100, Math.round((bookedCount / totalSlots) * 100));
+
+  // Daily capacity comes from the real working hours for today, not a made-up number.
+  // day_of_week: Monday = 0 ... Sunday = 6 (same convention as the availability page).
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const todaySchedules = (Array.isArray(schedules) ? schedules : [])
+    .filter((sc) => Number(sc.day_of_week) === todayIdx && sc.is_active !== false && sc.start_time && sc.end_time)
+    .sort((a, b) => toMin(hhmm(a.start_time)) - toMin(hhmm(b.start_time)));
+  const slotMins = Number(profile?.slot_duration_minutes) > 0 ? Number(profile.slot_duration_minutes) : 30;
+  const totalSlots = todaySchedules.reduce(
+    (sum, sc) => sum + Math.max(0, Math.floor((toMin(hhmm(sc.end_time)) - toMin(hhmm(sc.start_time))) / slotMins)),
+    0
+  );
+  const takenToday = today.filter((a) => !['cancelled', 'rejected', 'no_show'].includes(String(a.status || '').toLowerCase())).length;
+  const usedSlots = Math.min(takenToday, totalSlots);
+  const remaining = Math.max(0, totalSlots - takenToday);
+  const pct = totalSlots ? Math.min(100, Math.round((takenToday / totalSlots) * 100)) : 0;
 
   return (
     <div className="cl-doctor-overview-grid">
@@ -94,27 +107,29 @@ export default function DoctorOverview() {
         <div style={{ ...card, padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <strong style={{ fontSize: 16, color: C.text }}>Daily Capacity</strong>
-            <span style={{ fontSize: 11, fontWeight: 700, color: C.primary }}>{bookedCount} / {totalSlots} SLOTS</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: C.primary }}>{usedSlots} / {totalSlots} SLOTS</span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{ width: 58, height: 58, borderRadius: '50%', border: `5px solid ${C.primary}`, display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 14, color: C.text, flexShrink: 0 }}>
-              {pct}%
+            <div
+              role="img"
+              aria-label={`${pct}% of today's slots are booked`}
+              style={{ width: 58, height: 58, borderRadius: '50%', background: `conic-gradient(${C.primary} ${pct * 3.6}deg, ${C.container} 0deg)`, display: 'grid', placeItems: 'center', flexShrink: 0 }}
+            >
+              <div style={{ width: 44, height: 44, borderRadius: '50%', backgroundColor: C.white, display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13, color: C.text }}>{pct}%</div>
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: 14, color: C.text }}>{remaining} Slots Remaining</div>
-              <div style={{ fontSize: 12, color: C.muted }}>Synchronized with active schedule</div>
+              <div style={{ fontWeight: 700, fontSize: 14, color: C.text }}>{totalSlots ? `${remaining} Slots Remaining` : 'No working hours today'}</div>
+              <div style={{ fontSize: 12, color: C.muted }}>{totalSlots ? 'Synchronized with active schedule' : 'Set your hours in Availability'}</div>
             </div>
           </div>
 
-          <div style={{ backgroundColor: C.low, padding: '10px 12px', borderRadius: 10, fontSize: 12, display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ fontWeight: 600, color: C.text }}>09:00 AM - 12:00 PM</span>
-            <span style={{ color: C.muted }}>Morning Block</span>
-          </div>
-          <div style={{ backgroundColor: C.low, padding: '10px 12px', borderRadius: 10, fontSize: 12, display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ fontWeight: 600, color: C.text }}>02:00 PM - 05:00 PM</span>
-            <span style={{ color: C.muted }}>Afternoon Block</span>
-          </div>
+          {todaySchedules.map((sc, i) => (
+            <div key={sc.id ?? i} style={{ backgroundColor: C.low, padding: '10px 12px', borderRadius: 10, fontSize: 12, display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontWeight: 600, color: C.text }}>{to12(hhmm(sc.start_time))} - {to12(hhmm(sc.end_time))}</span>
+              <span style={{ color: C.muted }}>Working Hours</span>
+            </div>
+          ))}
         </div>
 
         <div style={{ ...card, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>

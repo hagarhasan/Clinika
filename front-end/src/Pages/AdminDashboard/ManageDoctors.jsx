@@ -5,6 +5,9 @@ import { useAdminStats } from '../../hooks/useAdmin';
 import { Avatar, Banner, Modal, Pager, showingRange, useDebounced } from './adminUi';
 import { useAdminAllList, useAdminRequest } from './adminQueries';
 import useServerList from './useServerList';
+import PlanBadge from '../../Components/billing/PlanBadge';
+import GrantSubscriptionForm from '../../Components/billing/GrantSubscriptionForm';
+import { planLabel } from '../../utils/billing';
 
 // Directory page size. The design needs at least 5 doctors visible at once.
 const PAGE_SIZE = 8;
@@ -296,6 +299,7 @@ export default function ManageDoctors() {
                 <th>Specialty</th>
                 <th>Contact Email</th>
                 <th>Experience</th>
+                <th>Plan</th>
                 <th>System Status</th>
                 <th className="is-right">Actions</th>
               </tr>
@@ -329,6 +333,7 @@ export default function ManageDoctors() {
                     <span className="cl-ad-cell-title">{doctor.years_of_experience} {doctor.years_of_experience === 1 ? 'year' : 'years'}</span>
                     <span className="cl-ad-cell-sub">EGP {Number(doctor.consultation_fee).toLocaleString()} / visit</span>
                   </td>
+                  <td><PlanBadge billing={doctor.billing} /></td>
                   <td>
                     <span className={`cl-ad-pill cl-ad-pill--${doctor.status}`}>{STATUS_LABEL[doctor.status] ?? doctor.status}</span>
                   </td>
@@ -496,6 +501,10 @@ export default function ManageDoctors() {
             <div><dt>License</dt><dd>{modal.doctor.license_number || '—'}</dd></div>
             <div><dt>Email</dt><dd>{modal.doctor.email}</dd></div>
             <div><dt>Experience</dt><dd>{modal.doctor.years_of_experience} years</dd></div>
+            <div><dt>Plan</dt><dd>{modal.doctor.billing ? <PlanBadge billing={modal.doctor.billing} /> : '—'}</dd></div>
+            {modal.doctor.billing && modal.doctor.billing.plan !== 'commission' && !modal.doctor.billing.billing_active && (
+              <div className="is-wide"><dt>Payment</dt><dd>The {planLabel(modal.doctor.billing.plan).toLowerCase()} subscription is not paid yet. The doctor stays hidden from patients until it is paid or you grant it manually.</dd></div>
+            )}
             {modal.doctor.bio && <div className="is-wide"><dt>Bio</dt><dd>{modal.doctor.bio}</dd></div>}
             {modal.doctor.rejection_reason && <div className="is-wide"><dt>Previous rejection reason</dt><dd>{modal.doctor.rejection_reason}</dd></div>}
           </dl>
@@ -544,6 +553,18 @@ export default function ManageDoctors() {
 
       {modal?.type === 'manage' && (
         <Modal title={`Dr. ${modal.doctor.full_name}`} subtitle={`${modal.doctor.specialty?.name || 'Doctor'} • ${modal.doctor.email}`} onClose={closeModal}>
+          {modal.doctor.billing && (
+            <p style={{ margin: '0 0 0.5rem' }}>Current plan: <PlanBadge billing={modal.doctor.billing} /></p>
+          )}
+          <GrantSubscriptionForm
+            busy={busy}
+            onGrant={(plan, note) =>
+              run(
+                () => adminApi.post(`/admin/doctors/${modal.doctor.id}/subscription`, { plan, ...(note ? { note } : {}) }),
+                `${planLabel(plan)} subscription granted to Dr. ${modal.doctor.full_name}.`
+              )
+            }
+          />
           {formError && <p className="cl-ad-error" role="alert">{formError}</p>}
           <div className="cl-ad-modal__actions">
             <button type="button" className="cl-pd-btn" onClick={closeModal} disabled={busy}>Close</button>

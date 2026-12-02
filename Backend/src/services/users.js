@@ -1,6 +1,7 @@
 'use strict';
 const { insert, json } = require('../db');
 const { hashPassword } = require('../security');
+const settings = require('../config');
 
 async function insertUser(c, { email, password, first_name, last_name, phone, role }) {
   const fn = first_name.trim();
@@ -47,6 +48,10 @@ async function insertDoctor(c, d) {
       is_verified: d.is_verified ?? false,
       accepting_new_patients: d.accepting_new_patients ?? true,
       offers_online: d.offers_online ?? false,
+      billing_plan: d.billing_plan ?? 'commission',
+      // الاشتراك = من غير نسبة. الخطة بالنسبة = النسبة المتسجلة وقت الاختيار (بتفضل ثابتة حتى لو الإعداد اتغير)
+      commission_rate: d.commission_rate ?? ((d.billing_plan ?? 'commission') === 'commission' ? settings.PLATFORM_COMMISSION_PERCENT : 0),
+      subscription_expires_at: d.subscription_expires_at ?? null,
     },
     c
   );

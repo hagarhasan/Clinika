@@ -41,6 +41,8 @@ const DoctorRegisterIn = z.object({
   years_of_experience: zint.pipe(z.number().min(0).max(70)).default(0),
   consultation_fee: znum.pipe(z.number().min(0)).default(0),
   bio: z.string().max(2000).nullish(),
+  // خطة الدكتور: اشتراك أسبوعي/شهري (بيدفع من البوابة) أو نسبة من كل حجز
+  billing_plan: z.enum(['weekly', 'monthly', 'commission']).default('commission'),
 });
 
 const LoginIn = z.object({ email, password: z.string(), remember_me: z.boolean().default(false) });
@@ -134,6 +136,7 @@ const DoctorCreate = z.object({
   is_verified: z.boolean().default(false),
   accepting_new_patients: z.boolean().default(true),
   offers_online: z.boolean().default(false),
+  billing_plan: z.enum(['weekly', 'monthly', 'commission']).default('commission'),
 });
 
 const DoctorUpdate = z.object({
@@ -234,7 +237,14 @@ const ContactIn = z.object({
 });
 const ContactStatusIn = z.object({ status: z.enum(['new', 'read', 'resolved']) });
 
+// ---------------- Billing ----------------
+const SubscriptionCheckoutIn = z.object({ plan: z.enum(['weekly', 'monthly']) });
+const PlanChangeIn = z.object({ plan: z.literal('commission'), confirm: z.boolean().default(false) });
+const GrantSubscriptionIn = z.object({ plan: z.enum(['weekly', 'monthly']), note: z.string().max(255).nullish() });
+const MockCompleteIn = z.object({ reference: z.string().min(10).max(60), outcome: z.enum(['success', 'fail']) });
+
 module.exports = {
+  SubscriptionCheckoutIn, PlanChangeIn, GrantSubscriptionIn, MockCompleteIn,
   RegisterIn, DoctorRegisterIn, LoginIn, UserUpdate, ChangePasswordIn, ForgotPasswordIn, ResetPasswordIn,
   AdminUserCreate, AdminPatientCreate, AdminUserStatusIn, SpecialtyIn, ClinicIn, ClinicUpdate, PatientUpdate,
   CredentialIn, DoctorCreate, DoctorUpdate, DoctorReviewIn, DoctorVerifyIn, ScheduleItem, TimeOffIn,

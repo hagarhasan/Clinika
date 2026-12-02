@@ -11,6 +11,7 @@ import { ErrorState, LoadingState } from '../../Components/Patient/StateViews';
 import { updateProfile } from '../../api/patientsApi';
 import { uploadAvatar } from '../../api/uploadsApi';
 import { getErrorMessage, isUnauthorized } from '../../api/client';
+import AppearanceCard from '../../Components/profile/AppearanceCard';
 import './patient-profile.css';
 
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
@@ -243,6 +244,7 @@ export default function PatientProfile() {
             )}
           </section>
 
+          <AppearanceCard />
           <PasswordCard />
         </>
       )}

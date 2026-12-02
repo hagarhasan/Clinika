@@ -10,6 +10,7 @@ const S = require('../schemas');
 const repo = require('../repo');
 const { getDoctorProfile, getPatientProfile } = require('../services/access');
 const { createBooking } = require('../services/booking');
+const { recordCommission } = require('../services/ledger');
 const { sendAppointmentEmail } = require('../services/email');
 const { notify, logActivity } = require('../services/notifications');
 const { findSlot } = require('../services/slots');
@@ -126,7 +127,7 @@ router.get('/', auth, ah(async (req, res) => {
   const total = await scalar(`SELECT COUNT(*) FROM appointments a ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`, p.list);
   res.set('X-Total-Count', String(total || 0));
   const rows = await repo.loadAppointments(where.join(' AND '), p.list, `ORDER BY ${order}, a.id DESC LIMIT ${limit} OFFSET ${offset}`);
-  res.json(await repo.appointmentsOut(rows));
+  res.json(await repo.appointmentsOut(rows, undefined, req.user.role));
 }));
 
 // مواعيد اليوم (للدكتور: dashboard اليوم، للمريض: مواعيده اليوم)
@@ -136,13 +137,13 @@ router.get('/today', auth, ah(async (req, res) => {
   if (req.user.role === 'patient') where.push(`a.patient_id = ${p.add((await getPatientProfile(req.user)).id)}`);
   else if (req.user.role === 'doctor') where.push(`a.doctor_id = ${p.add((await getDoctorProfile(req.user)).id)}`);
   const rows = await repo.loadAppointments(where.join(' AND '), p.list, 'ORDER BY a.start_time');
-  res.json(await repo.appointmentsOut(rows));
+  res.json(await repo.appointmentsOut(rows, undefined, req.user.role));
 }));
 
 router.get('/:appointment_id', auth, ah(async (req, res) => {
   const a = await getAppointment(pathInt(req, 'appointment_id'));
   ensureAccess(req.user, a);
-  res.json(await repo.appointmentOut(a));
+  res.json(await repo.appointmentOut(a, undefined, req.user.role));
 }));
 
 // ---------- meeting link (online visits) ----------
@@ -160,7 +161,7 @@ router.patch('/:appointment_id/meeting-link', auth, ah(async (req, res) => {
       await notify(c, a.p_user_id, 'Meeting link updated', `The meeting link for your appointment on ${label(a)} was updated.`, 'appointment');
     }
   });
-  res.json(await repo.appointmentOut(await repo.loadAppointment(id)));
+  res.json(await repo.appointmentOut(await repo.loadAppointment(id), undefined, req.user.role));
 }));
 
 // ---------- cancel ----------
@@ -184,7 +185,7 @@ router.patch('/:appointment_id/cancel', auth, ah(async (req, res) => {
     }
     await logActivity(c, user.id, 'appointment_cancelled', 'appointment', id, `${refOf(a)} cancelled by ${user.role}`);
   });
-  res.json(await repo.appointmentOut(await repo.loadAppointment(id)));
+  res.json(await repo.appointmentOut(await repo.loadAppointment(id), undefined, req.user.role));
 }));
 
 // ---------- reschedule ----------
@@ -235,7 +236,7 @@ router.patch('/:appointment_id/reschedule', auth, ah(async (req, res) => {
     if (isUniqueViolation(e)) throw new HttpError(409, 'This time slot was just booked by someone else');
     throw e;
   }
-  res.json(await repo.appointmentOut(await repo.loadAppointment(id)));
+  res.json(await repo.appointmentOut(await repo.loadAppointment(id), undefined, req.user.role));
 }));
 
 // ---------- status (doctor/admin) ----------
@@ -262,11 +263,13 @@ router.patch('/:appointment_id/status', auth, ah(async (req, res) => {
   };
   await tx(async (c) => {
     await update('appointments', id, { status: p.status, updated_at: new Date() }, c);
+    // لما الكشف يتم والدكتور على خطة النسبة: بنسجّل العمولة في دفتر الدكتور كمستحقة عليه (مرة واحدة لكل موعد)
+    if (p.status === 'completed') await recordCommission(c, { id, doctor_id: a.doctor_id, platform_fee: a.platform_fee });
     const [title, message] = messages[p.status];
     await notify(c, a.p_user_id, title, message, 'appointment');
     await logActivity(c, user.id, `appointment_${p.status}`, 'appointment', id, `${refOf(a)} marked ${p.status}`);
   });
-  res.json(await repo.appointmentOut(await repo.loadAppointment(id)));
+  res.json(await repo.appointmentOut(await repo.loadAppointment(id), undefined, req.user.role));
 }));
 
 module.exports = router;

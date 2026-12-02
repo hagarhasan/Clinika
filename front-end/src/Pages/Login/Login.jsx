@@ -9,8 +9,8 @@ import { formatName } from "../../utils/format";
 import {
   Stethoscope,
   BadgeCheck,
-  Star,
   ShieldCheck,
+  ShieldAlert,
   LockKeyhole,
   CalendarCheck,
   Mail,
@@ -28,8 +28,8 @@ import "./Login.css";
 
 
 export default function Login() {
-const [error, setError] = useState("");
-  const { login } = useAuth();
+  const [error, setError] = useState("");
+  const { login, logout } = useAuth();
   const { showToast } = useToast();
   const [role, setRole] = useState("patient");
   const [showPassword, setShowPassword] = useState(false);
@@ -41,9 +41,8 @@ const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
-  // Real login: the server checks the password and tells us the account role.
-  // The role buttons above are only a hint - the account's own role decides the dashboard
-  // (this is also how an admin signs in).
+  // Standard user login: patients & doctors.
+  // Admin accounts are strictly segregated and must authenticate via /admin-login.
   
 const handleLogin = async (e) => {
   e.preventDefault();
@@ -58,22 +57,28 @@ const handleLogin = async (e) => {
     });
     const actualRole = user?.role || "patient";
 
-    // Validate selected tab vs account role (Admins can sign in from either tab)
-    if (actualRole !== "admin") {
-      if (role === "doctor" && actualRole !== "doctor") {
-        setError(
-          "This account is registered as a Patient. Please switch to the Patient tab to sign in."
-        );
-        setSubmitting(false);
-        return;
-      }
-      if (role === "patient" && actualRole !== "patient") {
-        setError(
-          "This account is registered as a Doctor. Please switch to the Doctor tab to sign in."
-        );
-        setSubmitting(false);
-        return;
-      }
+    // Strictly disallow Admin accounts from logging in on the standard user login page
+    if (actualRole === "admin") {
+      logout();
+      setError("admin_restricted");
+      setSubmitting(false);
+      return;
+    }
+
+    // Validate selected tab vs account role
+    if (role === "doctor" && actualRole !== "doctor") {
+      setError(
+        "This account is registered as a Patient. Please switch to the Patient tab to sign in."
+      );
+      setSubmitting(false);
+      return;
+    }
+    if (role === "patient" && actualRole !== "patient") {
+      setError(
+        "This account is registered as a Doctor. Please switch to the Doctor tab to sign in."
+      );
+      setSubmitting(false);
+      return;
     }
 
     // Strip titles like DR., Dr., Doctor, Prof. from user name
@@ -86,9 +91,7 @@ const handleLogin = async (e) => {
     navigate(
       actualRole === "patient"
         ? "/patient-dashboard"
-        : actualRole === "doctor"
-        ? "/doctor-dashboard"
-        : "/admin-dashboard",
+        : "/doctor-dashboard",
       { replace: true }
     );
   } catch (err) {
@@ -173,10 +176,6 @@ const handleLogin = async (e) => {
                 </p>
               </div>
 
-              <div className="clinika-rating">
-                <Star size={12} fill="currentColor" />
-                <span>4.9</span>
-              </div>
             </div>
 
             <p className="clinika-doctor-quote">
@@ -378,11 +377,27 @@ const handleLogin = async (e) => {
                 <span className="form-check-label">Remember this device for 30 days</span>
               </label>
 
-              {error && (
+              {error === "admin_restricted" ? (
+                <div className="login-error alert alert-warning d-flex flex-column gap-2" role="alert">
+                  <div className="d-flex align-items-center gap-2">
+                    <ShieldAlert size={18} className="text-warning flex-shrink-0" />
+                    <strong>Administrator Portal Required</strong>
+                  </div>
+                  <p className="mb-0 small">
+                    Admin accounts cannot sign in through this patient/doctor login page. Please access the dedicated Administrator Portal.
+                  </p>
+                  <Link
+                    to="/admin-login"
+                    className="btn btn-outline-dark btn-sm align-self-start mt-1 fw-semibold"
+                  >
+                    Go to Admin Portal Login &rarr;
+                  </Link>
+                </div>
+              ) : error ? (
                 <p className="login-error alert alert-danger" role="alert">
                   {error}
                 </p>
-              )}
+              ) : null}
 
               {/* BUTTON */}
               <button
@@ -426,6 +441,18 @@ const handleLogin = async (e) => {
               <Link to="/register">
                 Create an Account
                 <ArrowRight size={12} />
+              </Link>
+            </div>
+
+            {/* ADMIN ACCESS SWITCH */}
+            <div className="clinika-admin-switch pt-3 mt-3 border-top text-center">
+              <span className="text-muted small me-2">System Administrator?</span>
+              <Link
+                to="/admin-login"
+                className="clinika-admin-switch-link small fw-semibold text-decoration-none"
+              >
+                <ShieldCheck size={14} className="me-1 align-text-bottom text-primary" />
+                Access Admin Portal &rarr;
               </Link>
             </div>
           </div>

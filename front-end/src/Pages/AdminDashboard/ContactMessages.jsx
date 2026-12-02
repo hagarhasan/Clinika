@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import adminApi, { getErrorMessage } from '../../api/adminApi';
 import { Banner, formatDateTime, Modal, Pager, showingRange } from './adminUi';
 import useServerList from './useServerList';
+import { queryKeys } from '../../hooks/queryKeys';
 
 const PAGE_SIZE = 10;
 const FILTERS = [['', 'All'], ['new', 'New'], ['read', 'Read'], ['resolved', 'Resolved']];
@@ -15,6 +17,7 @@ export default function ContactMessages() {
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState(null);
+  const queryClient = useQueryClient();
 
   const list = useServerList(
     '/admin/contact-messages',
@@ -29,6 +32,10 @@ export default function ContactMessages() {
       setOpen((current) => (current && current.id === data.id ? data : current));
       if (!quiet) setBanner({ type: 'ok', text: `Message marked as ${next}.` });
       setReloadKey((n) => n + 1);
+      // Keep the sidebar badges (new messages + notifications) in step without a page refresh.
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats });
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.activity });
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (err) {
       setBanner({ type: 'error', text: getErrorMessage(err) });
     } finally {

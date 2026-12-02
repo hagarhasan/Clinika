@@ -14,6 +14,8 @@ const { logActivity, notifyAdmins } = require('../services/notifications');
 const { issueResetToken } = require('../services/passwords');
 const { sendPasswordResetEmail } = require('../services/email');
 const { validateImageUrl } = require('../services/storage');
+const { isSubscriptionPlan } = require('../services/billingMath');
+const { checkoutForSubscription, publicBaseUrl } = require('../services/payments');
 
 const router = express.Router();
 const EMAIL_TAKEN = () => new HttpError(409, 'Email is already registered');
@@ -71,20 +73,35 @@ router.post('/register/doctor', ah(async (req, res) => {
       const doctor = await insertDoctor(c, {
         user_id: user.id, specialty_id: p.specialty_id, clinic_id: p.clinic_id, bio: p.bio,
         years_of_experience: p.years_of_experience, consultation_fee: p.consultation_fee,
-        license_number: licenseNo, gender: p.gender, ...doctorStatusPatch('pending'),
+        license_number: licenseNo, gender: p.gender, billing_plan: p.billing_plan, ...doctorStatusPatch('pending'),
       });
       await notifyAdmins(c, 'New doctor request', `Dr. ${user.full_name} asked to join Clinika.`, 'doctor_request');
       await logActivity(c, user.id, 'doctor_requested', 'doctor', doctor.id, `Doctor request from ${user.full_name}`);
-      return doctor;
+      return { doctor, user };
     });
   } catch (e) {
     if (isUniqueViolation(e)) throw EMAIL_TAKEN();
     throw e;
   }
+
+  // الخطة: اشتراك (أسبوعي/شهري) بيتدفع من بوابة الدفع دلوقتي، أو نسبة من كل حجز (مفيش دفع مقدم).
+  const billing = { plan: p.billing_plan, commission_percent: p.billing_plan === 'commission' ? settings.PLATFORM_COMMISSION_PERCENT : 0 };
+  if (isSubscriptionPlan(p.billing_plan)) {
+    try {
+      const checkout = await checkoutForSubscription({ doctor: out.doctor, user: out.user, plan: p.billing_plan, baseUrl: publicBaseUrl(req) });
+      Object.assign(billing, { amount: checkout.amount, currency: checkout.currency, payment_reference: checkout.reference, checkout_url: checkout.checkout_url });
+    } catch (e) {
+      // التسجيل نجح حتى لو بوابة الدفع وقعت. الدكتور يدفع بعد الموافقة من صفحة الفواتير.
+      console.error('Doctor registration: could not start the subscription checkout:', e.message);
+      billing.checkout_url = null;
+      billing.payment_error = 'Payment could not be started. You can pay the subscription after your account is approved.';
+    }
+  }
   res.status(201).json({
     message: 'Your request was received. You will be able to sign in once an admin approves it.',
-    status: out.status,
-    doctor_id: out.id,
+    status: out.doctor.status,
+    doctor_id: out.doctor.id,
+    billing,
   });
 }));
 

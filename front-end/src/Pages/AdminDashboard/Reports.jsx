@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
-import { formatDate } from '../../utils/format';
-import { formatDateTime } from './adminUi';
-import { useAdminRequest } from './adminQueries';
-import useServerList from './useServerList';
+import { formatDate, formatName } from '../../utils/format';
+import { getErrorMessage } from '../../api/adminApi';
+import { formatDateTime, Pager, showingRange } from './adminUi';
+import { adminAllListQueryOptions, useAdminRequest } from './adminQueries';
 
 const STATUS_KEYS = ['pending', 'confirmed', 'completed', 'cancelled', 'no_show'];
 const STATUS_LABEL = { pending: 'Pending', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled', no_show: 'Missed' };
 const AUDIT_PAGE = 20;
-const ENTITY_FILTERS = [['', 'All'], ['doctor', 'Doctors'], ['user', 'Users'], ['appointment', 'Appointments']];
 
 const sum = (rows, key) => rows.reduce((acc, r) => acc + (r[key] || 0), 0);
 
@@ -96,7 +96,7 @@ function AppointmentsReport() {
                 <tbody>
                   {perDoctor.map((d) => (
                     <tr key={d.doctor_id}>
-                      <td><span className="cl-ad-cell-title">Dr. {d.doctor}</span></td>
+                      <td><span className="cl-ad-cell-title">Dr. {formatName(d.doctor)}</span></td>
                       {STATUS_KEYS.map((k) => <td key={k}>{d[k] || 0}</td>)}
                       <td><b>{d.total}</b></td>
                     </tr>
@@ -112,26 +112,78 @@ function AppointmentsReport() {
   );
 }
 
+// Entity types the backend writes to the audit log. They are always offered as filters (with a
+// count of 0 until something is logged); any other type found in the data is added automatically.
+const KNOWN_ENTITIES = ['appointment', 'doctor', 'patient', 'user', 'clinic', 'specialty', 'contact_message', 'medical_record', 'prescription'];
+
+const prettyEntity = (type) => String(type || 'other').replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+// The audit log is loaded once (all pages) and filtered here. Filter chips are built from the
+// entity types that really exist in the data, so they always match what the backend stores.
 function AuditLog() {
   const [entity, setEntity] = useState('');
+  const [action, setAction] = useState('');
   const [page, setPage] = useState(1);
-  const list = useServerList('/admin/audit-logs', { limit: AUDIT_PAGE, offset: (page - 1) * AUDIT_PAGE, ...(entity && { entity_type: entity }) });
+  const query = useQuery({ ...adminAllListQueryOptions('/admin/audit-logs', { limit: 100 }), staleTime: 60 * 1000 });
+  const all = useMemo(() => (Array.isArray(query.data?.data) ? query.data.data : []), [query.data]);
+
+  const entityTypes = useMemo(() => {
+    const counts = new Map();
+    all.forEach((log) => {
+      const key = log.entity_type || 'other';
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    KNOWN_ENTITIES.forEach((type) => { if (!counts.has(type)) counts.set(type, 0); });
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || KNOWN_ENTITIES.indexOf(a[0]) - KNOWN_ENTITIES.indexOf(b[0]));
+  }, [all]);
+
+  const actions = useMemo(() => {
+    const counts = new Map();
+    all
+      .filter((log) => !entity || (log.entity_type || 'other') === entity)
+      .forEach((log) => counts.set(log.action, (counts.get(log.action) || 0) + 1));
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [all, entity]);
+
+  const filtered = useMemo(
+    () => all.filter((log) => (!entity || (log.entity_type || 'other') === entity) && (!action || log.action === action)),
+    [all, entity, action]
+  );
+  const rows = filtered.slice((page - 1) * AUDIT_PAGE, page * AUDIT_PAGE);
+  const [from, to] = showingRange(page, AUDIT_PAGE, filtered.length, rows.length);
+  const loading = query.isLoading;
+  const error = query.isError ? getErrorMessage(query.error, 'Could not load the audit log.') : '';
 
   return (
     <>
       <section className="cl-pd-card cl-ad-toolbar">
         <div className="cl-ad-filters">
-          {ENTITY_FILTERS.map(([value, label]) => (
-            <button key={value || 'all'} type="button" className={`cl-ad-filter ${entity === value ? 'is-active' : ''}`} onClick={() => { setEntity(value); setPage(1); }}>{label}</button>
+          <button type="button" className={`cl-ad-filter ${entity === '' ? 'is-active' : ''}`} onClick={() => { setEntity(''); setAction(''); setPage(1); }}>
+            All ({all.length})
+          </button>
+          {entityTypes.map(([value, count]) => (
+            <button key={value} type="button" style={count === 0 && entity !== value ? { opacity: 0.55 } : undefined} className={`cl-ad-filter ${entity === value ? 'is-active' : ''}`} onClick={() => { setEntity(value); setAction(''); setPage(1); }}>
+              {prettyEntity(value)} ({count})
+            </button>
           ))}
         </div>
+        {actions.length > 1 && (
+          <div className="cl-ad-filters" style={{ marginTop: '0.6rem' }}>
+            <button type="button" className={`cl-ad-filter ${action === '' ? 'is-active' : ''}`} onClick={() => { setAction(''); setPage(1); }}>Any action</button>
+            {actions.map(([value, count]) => (
+              <button key={value} type="button" className={`cl-ad-filter ${action === value ? 'is-active' : ''}`} onClick={() => { setAction(value); setPage(1); }}>
+                {prettyEntity(value)} ({count})
+              </button>
+            ))}
+          </div>
+        )}
       </section>
       <section className="cl-pd-card cl-ad-table-card">
         <div className="cl-ad-table-scroll">
           <table className="cl-ad-table">
             <thead><tr><th>When</th><th>Action</th><th>Entity</th><th>By (user id)</th></tr></thead>
             <tbody>
-              {list.items.map((log) => (
+              {rows.map((log) => (
                 <tr key={log.id}>
                   <td>{formatDateTime(log.created_at)}</td>
                   <td><span className="cl-ad-cell-title">{String(log.action).replace(/_/g, ' ')}</span></td>
@@ -142,15 +194,12 @@ function AuditLog() {
             </tbody>
           </table>
         </div>
-        {list.loading && <div className="cl-ad-loading" role="status"><span className="spinner-border spinner-border-sm" aria-hidden="true" /> Loading…</div>}
-        {list.error && <div className="cl-ad-banner cl-ad-banner--error" style={{ margin: '1rem' }} role="alert">{list.error}</div>}
-        {!list.loading && !list.error && !list.items.length && <div className="cl-ad-empty"><h3>No log entries</h3></div>}
+        {loading && <div className="cl-ad-loading" role="status"><span className="spinner-border spinner-border-sm" aria-hidden="true" /> Loading…</div>}
+        {error && <div className="cl-ad-banner cl-ad-banner--error" style={{ margin: '1rem' }} role="alert">{error}</div>}
+        {!loading && !error && !filtered.length && <div className="cl-ad-empty"><h3>No log entries</h3></div>}
         <div className="cl-ad-foot">
-          <span>Page {page}</span>
-          <div className="cl-ad-pager">
-            <button type="button" className="cl-ad-page" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-            <button type="button" className="cl-ad-page" disabled={list.items.length < AUDIT_PAGE} onClick={() => setPage(page + 1)}>Next</button>
-          </div>
+          <span>Showing <b>{from} - {to}</b> of <b>{filtered.length}</b> entries</span>
+          <Pager page={page} pageSize={AUDIT_PAGE} total={filtered.length} onChange={setPage} />
         </div>
       </section>
     </>

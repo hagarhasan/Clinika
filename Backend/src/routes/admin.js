@@ -14,6 +14,8 @@ const { sendDoctorDecisionEmail, sendPasswordResetEmail } = require('../services
 const { logActivity, notify } = require('../services/notifications');
 const { issueResetToken } = require('../services/passwords');
 const { nowLocal, addDays, diffDays } = require('../utils/time');
+const { PLAN_DAYS, planPrice, toCents, extendExpiry } = require('../services/billingMath');
+const settings = require('../config');
 
 const router = express.Router();
 router.use(requireRoles('admin'));
@@ -206,7 +208,7 @@ router.get('/doctors', ah(async (req, res) => {
   res.set('X-Total-Count', String(total || 0));
   const doctors = await repo.runDoctorQuery(`${repo.DOCTOR_SELECT} ${repo.DOCTOR_FROM} ${whereSql} ORDER BY u.created_at DESC, d.id DESC LIMIT ${limit} OFFSET ${offset}`, p.list);
   const ratings = await repo.ratingsFor(doctors.map((d) => d.id));
-  res.json(doctors.map((d) => repo.doctorOut(d, ratings)));
+  res.json(doctors.map((d) => repo.doctorOut(d, ratings, null, null, true)));
 }));
 
 router.get('/doctors/counts', ah(async (_req, res) => {
@@ -246,7 +248,7 @@ router.get('/doctors/export', ah(async (req, res) => {
 router.get('/doctors/:doctor_id', ah(async (req, res) => {
   const d = await repo.loadDoctor(pathInt(req, 'doctor_id'));
   if (!d) throw new HttpError(404, 'Doctor not found');
-  res.json(repo.doctorOut(d, await repo.ratingsFor([d.id])));
+  res.json(repo.doctorOut(d, await repo.ratingsFor([d.id]), null, null, true));
 }));
 
 router.patch('/doctors/:doctor_id/review', ah(async (req, res) => {
@@ -269,7 +271,7 @@ router.patch('/doctors/:doctor_id/review', ah(async (req, res) => {
     await logActivity(c, req.user.id, approved ? 'doctor_approved' : 'doctor_rejected', 'doctor', id, `Dr. ${doctor.full_name} ${approved ? 'approved' : 'rejected'}`);
   });
   await sendDoctorDecisionEmail(doctor.email, doctor.full_name, approved, p.reason);
-  res.json(repo.doctorOut(await repo.loadDoctor(id), await repo.ratingsFor([id])));
+  res.json(repo.doctorOut(await repo.loadDoctor(id), await repo.ratingsFor([id]), null, null, true));
 }));
 
 router.patch('/doctors/:doctor_id/verify', ah(async (req, res) => {
@@ -281,7 +283,7 @@ router.patch('/doctors/:doctor_id/verify', ah(async (req, res) => {
     await update('doctors', id, { is_verified: p.is_verified }, c);
     await logActivity(c, req.user.id, p.is_verified ? 'doctor_verified' : 'doctor_unverified', 'doctor', id, `Dr. ${doctor.full_name} ${p.is_verified ? 'verified' : 'unverified'}`);
   });
-  res.json(repo.doctorOut(await repo.loadDoctor(id), await repo.ratingsFor([id])));
+  res.json(repo.doctorOut(await repo.loadDoctor(id), await repo.ratingsFor([id]), null, null, true));
 }));
 
 // ======================= Patients directory =======================
@@ -360,7 +362,7 @@ router.post('/appointments', ah(async (req, res) => {
       consultationType: p.consultation_type, actor: req.user, status: p.status, clinicId: p.clinic_id ?? null,
     })
   );
-  res.status(201).json(await repo.appointmentOut(await repo.loadAppointment(id)));
+  res.status(201).json(await repo.appointmentOut(await repo.loadAppointment(id), undefined, 'admin'));
 }));
 
 router.get('/activity', ah(async (req, res) => {
@@ -397,5 +399,117 @@ router.patch('/contact-messages/:message_id', ah(async (req, res) => {
   await exec('UPDATE contact_messages SET status = $1 WHERE id = $2', [p.status, id]);
   res.json(await one(`SELECT ${CONTACT_COLS} FROM contact_messages WHERE id = $1`, [id]));
 }));
+
+// ======================= Billing: اشتراكات + عمولات =======================
+// ملخص مالي للمنصة
+router.get('/billing/overview', ah(async (_req, res) => {
+  const num = async (sql, params = []) => Number((await scalar(sql, params)) || 0);
+  const monthStart = `${nowLocal().date.slice(0, 8)}01`;
+  const byPlan = { weekly: 0, monthly: 0, commission: 0 };
+  for (const r of await dbq(`SELECT billing_plan, COUNT(id) AS c FROM doctors WHERE status IN ('active', 'inactive') GROUP BY billing_plan`)) byPlan[r.billing_plan] = r.c;
+  res.json({
+    currency: settings.PAYMENT_CURRENCY,
+    subscriptions: {
+      revenue_total: (await num(`SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE purpose = 'subscription' AND status = 'paid'`)) / 100,
+      revenue_this_month: (await num(`SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE purpose = 'subscription' AND status = 'paid' AND paid_at >= $1::date`, [monthStart])) / 100,
+      active: await num(`SELECT COUNT(id) FROM doctors WHERE billing_plan IN ('weekly', 'monthly') AND subscription_expires_at > now()`),
+      expiring_in_3_days: await num(`SELECT COUNT(id) FROM doctors WHERE billing_plan IN ('weekly', 'monthly') AND subscription_expires_at > now() AND subscription_expires_at < now() + interval '3 days'`),
+      expired: await num(`SELECT COUNT(id) FROM doctors WHERE billing_plan IN ('weekly', 'monthly') AND status = 'active' AND (subscription_expires_at IS NULL OR subscription_expires_at <= now())`),
+    },
+    commission: {
+      percent: settings.PLATFORM_COMMISSION_PERCENT,
+      accrued_total: await num('SELECT COALESCE(SUM(amount), 0) FROM doctor_ledger'),
+      due: await num(`SELECT COALESCE(SUM(amount), 0) FROM doctor_ledger WHERE status = 'due'`),
+      collected: await num(`SELECT COALESCE(SUM(amount), 0) FROM doctor_ledger WHERE status = 'paid'`),
+    },
+    doctors_by_plan: byPlan,
+    pending_payments: await num(`SELECT COUNT(id) FROM payments WHERE status = 'pending'`),
+  });
+}));
+
+router.get('/billing/payments', ah(async (req, res) => {
+  const q = query(req);
+  const status = q.enum('status', ['pending', 'paid', 'failed']);
+  const purpose = q.enum('purpose', ['subscription', 'dues']);
+  const doctorId = q.int('doctor_id');
+  const limit = q.int('limit', { def: 20, ge: 1, le: 100 });
+  const offset = q.int('offset', { def: 0, ge: 0 });
+  q.done();
+  const p = new Params();
+  const where = [];
+  if (status) where.push(`p.status = ${p.add(status)}`);
+  if (purpose) where.push(`p.purpose = ${p.add(purpose)}`);
+  if (doctorId) where.push(`p.doctor_id = ${p.add(doctorId)}`);
+  const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  res.set('X-Total-Count', String((await scalar(`SELECT COUNT(*) FROM payments p ${w}`, p.list)) || 0));
+  const rows = await dbq(
+    `SELECT p.id, p.reference, p.purpose, p.plan, p.amount_cents, p.currency, p.status, p.provider, p.created_at, p.paid_at,
+            p.doctor_id, du.full_name AS doctor_name
+     FROM payments p LEFT JOIN doctors d ON d.id = p.doctor_id LEFT JOIN users du ON du.id = d.user_id
+     ${w} ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit} OFFSET ${offset}`,
+    p.list
+  );
+  res.json(rows.map((r) => ({ ...r, amount: r.amount_cents / 100, amount_cents: undefined })));
+}));
+
+router.get('/billing/ledger', ah(async (req, res) => {
+  const q = query(req);
+  const status = q.enum('status', ['due', 'paid']);
+  const doctorId = q.int('doctor_id');
+  const limit = q.int('limit', { def: 20, ge: 1, le: 100 });
+  const offset = q.int('offset', { def: 0, ge: 0 });
+  q.done();
+  const p = new Params();
+  const where = [];
+  if (status) where.push(`l.status = ${p.add(status)}`);
+  if (doctorId) where.push(`l.doctor_id = ${p.add(doctorId)}`);
+  const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  res.set('X-Total-Count', String((await scalar(`SELECT COUNT(*) FROM doctor_ledger l ${w}`, p.list)) || 0));
+  const rows = await dbq(
+    `SELECT l.id, l.doctor_id, du.full_name AS doctor_name, l.amount, l.status, l.created_at, l.settled_at,
+            a.id AS appointment_id, a.reference_number, a.appointment_date, a.fee_at_booking
+     FROM doctor_ledger l
+     JOIN doctors d ON d.id = l.doctor_id JOIN users du ON du.id = d.user_id
+     LEFT JOIN appointments a ON a.id = l.appointment_id
+     ${w} ORDER BY l.id DESC LIMIT ${limit} OFFSET ${offset}`,
+    p.list
+  );
+  res.json(rows.map((r) => ({ ...r, amount: Number(r.amount), fee_at_booking: r.fee_at_booking === null ? null : Number(r.fee_at_booking) })));
+}));
+
+// تسوية يدوية (الدكتور سدّد كاش أو تحويل بنكي خارج المنصة)
+router.patch('/billing/ledger/:ledger_id/settle', ah(async (req, res) => {
+  const id = pathInt(req, 'ledger_id');
+  const row = await one(`SELECT l.*, d.user_id AS doctor_user_id FROM doctor_ledger l JOIN doctors d ON d.id = l.doctor_id WHERE l.id = $1`, [id]);
+  if (!row) throw new HttpError(404, 'Ledger entry not found');
+  if (row.status === 'paid') throw new HttpError(400, 'This entry is already settled');
+  await tx(async (c) => {
+    await update('doctor_ledger', id, { status: 'paid', settled_at: new Date(), settled_by: req.user.id }, c);
+    await notify(c, row.doctor_user_id, 'Commission settled', `${Number(row.amount)} ${settings.PAYMENT_CURRENCY} of commission was marked as settled by the admin.`, 'billing');
+    await logActivity(c, req.user.id, 'ledger_settled', 'doctor_ledger', id, `Commission entry #${id} settled manually`);
+  });
+  res.json({ id, status: 'paid' });
+}));
+
+// منح/تجديد اشتراك يدويًا (مثلًا الدكتور دفع تحويل بنكي أو InstaPay). بيتسجل كعملية دفع provider = manual.
+router.post('/doctors/:doctor_id/subscription', ah(async (req, res) => {
+  const id = pathInt(req, 'doctor_id');
+  const p = parseBody(S.GrantSubscriptionIn, req.body);
+  const doctor = await repo.loadDoctor(id);
+  if (!doctor) throw new HttpError(404, 'Doctor not found');
+  const expires = extendExpiry(doctor.subscription_expires_at, PLAN_DAYS[p.plan]);
+  await tx(async (c) => {
+    await insert('payments', {
+      user_id: req.user.id, doctor_id: id, purpose: 'subscription', plan: p.plan, amount_cents: toCents(planPrice(p.plan)),
+      currency: settings.PAYMENT_CURRENCY, status: 'paid', provider: 'manual', reference: `CLK-MAN-${crypto.randomBytes(8).toString('hex')}`,
+      meta: JSON.stringify({ granted_by: req.user.id, note: p.note || null }), created_at: new Date(), paid_at: new Date(),
+    }, c);
+    await update('doctors', id, { billing_plan: p.plan, commission_rate: 0, subscription_expires_at: expires }, c);
+    await notify(c, doctor.user_id, 'Subscription active', `Your ${p.plan} subscription is active until ${expires.toISOString().slice(0, 10)}.`, 'billing');
+    await logActivity(c, req.user.id, 'subscription_granted', 'doctor', id, `${p.plan} subscription granted to Dr. ${doctor.full_name}`);
+  });
+  res.json(repo.doctorOut(await repo.loadDoctor(id), await repo.ratingsFor([id]), null, null, true));
+}));
+
 
 module.exports = router;

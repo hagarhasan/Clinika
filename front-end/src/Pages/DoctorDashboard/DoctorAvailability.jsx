@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useDoctorData, errMsg, hhmm, toMin, to12, C, card, pill, btn } from './DoctorDashboard';
 import { updateSchedules, updateDoctor } from '../../api/doctorsApi';
@@ -81,7 +81,44 @@ export default function DoctorAvailability() {
 
   const activeClinic = clinics[clinicIdx] || clinics[0];
   const safeDuration = Number(duration) > 0 ? Number(duration) : 30;
-  const breakMins = breakOn && toMin(breakEnd) > toMin(breakStart) ? toMin(breakEnd) - toMin(breakStart) : 0;
+
+  // The break applies to every working day, so it must sit inside the shift of ALL active days:
+  // latest start .. earliest end across the active days.
+  const shiftWindow = useMemo(() => {
+    const active = days.filter((d) => d.active && toMin(d.end) > toMin(d.start));
+    if (!active.length) return null;
+    const lo = Math.max(...active.map((d) => toMin(d.start)));
+    const hi = Math.min(...active.map((d) => toMin(d.end)));
+    return hi > lo ? { lo, hi } : null;
+  }, [days]);
+  const breakStartOptions = useMemo(
+    () => (shiftWindow ? TIMES.filter((t) => toMin(t) >= shiftWindow.lo && toMin(t) < shiftWindow.hi) : []),
+    [shiftWindow]
+  );
+  const breakEndOptions = useMemo(
+    () => (shiftWindow ? TIMES.filter((t) => toMin(t) > toMin(breakStart) && toMin(t) <= shiftWindow.hi) : []),
+    [shiftWindow, breakStart]
+  );
+
+  // Keep the break inside the shift whenever the working hours change.
+  useEffect(() => {
+    if (!breakOn || !shiftWindow) return;
+    const inside = toMin(breakStart) >= shiftWindow.lo && toMin(breakEnd) <= shiftWindow.hi && toMin(breakEnd) > toMin(breakStart);
+    if (inside) return;
+    const starts = TIMES.filter((t) => toMin(t) >= shiftWindow.lo && toMin(t) < shiftWindow.hi);
+    if (!starts.length) return;
+    const mid = (shiftWindow.lo + shiftWindow.hi) / 2;
+    const start = starts.reduce((best, t) => (Math.abs(toMin(t) - mid) < Math.abs(toMin(best) - mid) ? t : best), starts[0]);
+    const ends = TIMES.filter((t) => toMin(t) > toMin(start) && toMin(t) <= shiftWindow.hi);
+    if (!ends.length) return;
+    const wanted = toMin(start) + 60;
+    const end = ends.find((t) => toMin(t) >= wanted) || ends[ends.length - 1];
+    setBreakStart(start);
+    setBreakEnd(end);
+  }, [breakOn, shiftWindow, breakStart, breakEnd]);
+
+  const breakValid = breakOn && !!shiftWindow && toMin(breakStart) >= shiftWindow.lo && toMin(breakEnd) <= shiftWindow.hi && toMin(breakEnd) > toMin(breakStart);
+  const breakMins = breakValid ? toMin(breakEnd) - toMin(breakStart) : 0;
 
   const stats = useMemo(() => {
     const perDay = days.map((d) => {
@@ -149,7 +186,7 @@ export default function DoctorAvailability() {
       </div>
 
       {msg && (
-        <div style={{ ...card, padding: '12px 16px', backgroundColor: msg.ok ? '#ECFDF5' : C.errBg, color: msg.ok ? '#047857' : C.errText, fontSize: 13, fontWeight: 600 }}>
+        <div style={{ ...card, padding: '12px 16px', backgroundColor: msg.ok ? 'var(--dash-success-soft)' : C.errBg, color: msg.ok ? 'var(--dash-success)' : C.errText, fontSize: 13, fontWeight: 600 }}>
           {msg.text}
         </div>
       )}
@@ -160,7 +197,7 @@ export default function DoctorAvailability() {
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 310px', gap: 20, alignItems: 'start' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {bannerOpen && (
-              <div style={{ ...card, padding: '14px 18px', backgroundColor: '#f3f7fd', border: '1px solid #d8e5f8', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <div style={{ ...card, padding: '14px 18px', backgroundColor: 'var(--doc-low)', border: '1px solid var(--doc-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ width: 28, height: 28, borderRadius: '50%', backgroundColor: C.primary, color: C.white, display: 'grid', placeItems: 'center' }}>
                     <i className="fa-solid fa-check" style={{ fontSize: 12 }} />
@@ -197,7 +234,7 @@ export default function DoctorAvailability() {
                       style={{
                         padding: 14, borderRadius: 14, cursor: 'pointer',
                         border: `1.5px solid ${active ? C.primary : C.border}`,
-                        backgroundColor: active ? '#f6f9ff' : C.white,
+                        backgroundColor: active ? 'var(--doc-primary-fixed)' : C.white,
                         display: 'flex', flexDirection: 'column', gap: 6,
                       }}
                     >
@@ -389,8 +426,20 @@ export default function DoctorAvailability() {
                     <i className="fa-regular fa-clock" style={{ color: C.muted, fontSize: 14 }} />
                     <div>
                       <div style={{ fontSize: 10, color: C.muted, fontWeight: 600 }}>Break Starts</div>
-                      <select value={breakStart} onChange={(e) => setBreakStart(e.target.value)} style={selClean}>
-                        {TIMES.map((t) => <option key={t} value={t}>{to12(t)}</option>)}
+                      <select
+                        value={breakStart}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setBreakStart(v);
+                          if (toMin(breakEnd) <= toMin(v)) {
+                            const next = TIMES.find((t) => toMin(t) > toMin(v) && toMin(t) <= (shiftWindow?.hi ?? 0));
+                            if (next) setBreakEnd(next);
+                          }
+                        }}
+                        disabled={!breakStartOptions.length}
+                        style={selClean}
+                      >
+                        {breakStartOptions.map((t) => <option key={t} value={t}>{to12(t)}</option>)}
                       </select>
                     </div>
                   </div>
@@ -401,15 +450,19 @@ export default function DoctorAvailability() {
                     <i className="fa-regular fa-clock" style={{ color: C.muted, fontSize: 14 }} />
                     <div>
                       <div style={{ fontSize: 10, color: C.muted, fontWeight: 600 }}>Break Ends</div>
-                      <select value={breakEnd} onChange={(e) => setBreakEnd(e.target.value)} style={selClean}>
-                        {TIMES.map((t) => <option key={t} value={t}>{to12(t)}</option>)}
+                      <select value={breakEnd} onChange={(e) => setBreakEnd(e.target.value)} disabled={!breakEndOptions.length} style={selClean}>
+                        {breakEndOptions.map((t) => <option key={t} value={t}>{to12(t)}</option>)}
                       </select>
                     </div>
                   </div>
 
                   <span style={{ ...pill('#eef3fc', C.primary), textTransform: 'none', letterSpacing: 0, fontSize: 12, padding: '8px 14px' }}>
                     <i className="fa-solid fa-circle-info" />
-                    {breakMins > 0 ? `${breakMins}-minute recurring buffer reserved` : 'Select valid break window'}
+                    {!shiftWindow
+                      ? 'Set valid working hours first'
+                      : breakMins > 0
+                        ? `${breakMins}-minute recurring buffer reserved`
+                        : 'Select valid break window'}
                   </span>
                 </div>
               )}

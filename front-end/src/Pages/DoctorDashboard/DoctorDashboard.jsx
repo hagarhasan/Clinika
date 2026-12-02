@@ -10,6 +10,7 @@ import { formatName } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUnreadCount } from '../../hooks/useNotifications';
+import SubscriptionBanner from '../../Components/billing/SubscriptionBanner';
 import { getLogoutDestination } from '../../utils/logoutNavigation';
 
 
@@ -77,6 +78,7 @@ export default function DoctorDashboard() {
     import('./DoctorOverview');
     import('./DoctorAppointments');
     import('./DoctorAvailability');
+    import('./DoctorBilling');
     import('./DashDoctProfile');
     import('../Shared/NotificationsPage');
   }, []);
@@ -182,6 +184,7 @@ export default function DoctorDashboard() {
             <i className="fa-solid fa-circle-exclamation" /> {state.error}
           </div>
         )}
+        <SubscriptionBanner billing={state.profile?.billing} />
         <Outlet context={{ user: state.user, profile: state.profile, refresh }} />
       </DashboardLayout>
     </DoctorDataContext.Provider>

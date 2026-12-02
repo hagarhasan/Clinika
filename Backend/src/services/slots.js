@@ -20,7 +20,8 @@ async function onLeave(doctorId, day, c) {
 }
 
 async function generateSlots(doctor, day, clinicIds = null, c) {
-  if (!doctor.is_active) return [];
+  // الدكتور اللي اشتراكه خلص (أو لسه ما دفعش) مبيظهرش له مواعيد
+  if (!doctor.is_active || doctor.billing_active === false) return [];
   const today = nowLocal().date;
   if (day < today || day > addDays(today, settings.MAX_ADVANCE_BOOKING_DAYS)) return [];
   if (await onLeave(doctor.id, day, c)) return [];
@@ -67,7 +68,7 @@ async function findSlot(doctor, day, start, clinicId = null, c) {
 async function availabilityMap(doctors, start, end, clinicIds = null, c) {
   const result = {};
   for (const d of doctors) result[d.id] = [];
-  const active = doctors.filter((d) => d.is_active);
+  const active = doctors.filter((d) => d.is_active && d.billing_active !== false);
   if (!active.length) return result;
   const today = nowLocal().date;
   if (start < today) start = today;

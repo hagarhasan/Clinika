@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import logoIcon from '../../assets/Logo.svg';
 import Avatar from '../ui/Avatar';
+import ThemeToggle from '../ui/ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 
 export default function DashboardLayout({
@@ -144,6 +145,7 @@ export default function DashboardLayout({
                 </button>
                 <ul className="dropdown-menu dropdown-menu-end cl-pd-user-menu">
                   <li><Link className="dropdown-item" to={role === 'admin' ? '/admin-dashboard/my-profile' : role === 'doctor' ? '/doctor-dashboard/my-profile' : '/patient-dashboard/my-profile'}>My profile</Link></li>
+                  <li className="cl-pd-theme-menu-item"><ThemeToggle variant="menu" size={15} /></li>
                   <li><hr className="dropdown-divider" /></li>
                   <li><button type="button" className="dropdown-item text-danger" onClick={onLogout}>Log out</button></li>
                 </ul>

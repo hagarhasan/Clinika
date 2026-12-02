@@ -54,7 +54,11 @@ export default function DoctorProfileHeader({ doctor = {}, isOwnProfile, onBook 
         <p className="profile-specialty">{specialtyText}</p>
         {degreeText && <p className="profile-degree">{degreeText}</p>}
         <div className="profile-header-details">
-          <span><Star size={14} fill="currentColor" className="profile-star" /><strong>{doctor.rating}</strong> ({doctor.reviews} patient reviews)</span>
+          {Number(doctor.reviews) > 0 ? (
+            <span><Star size={14} fill="currentColor" className="profile-star" /><strong>{Number(doctor.rating).toFixed(1)}</strong> ({doctor.reviews} patient {Number(doctor.reviews) === 1 ? 'review' : 'reviews'})</span>
+          ) : (
+            <span><Star size={14} className="profile-star" />No ratings yet</span>
+          )}
           <span><Clock size={14} />{doctor.experience} Years Clinical Practice</span>
           {(clinicName || locationText) && (
             <span>

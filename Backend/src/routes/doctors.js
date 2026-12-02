@@ -65,7 +65,8 @@ router.get('/', ah(async (req, res) => {
   q.done();
 
   const p = new Params();
-  const where = ['d.is_active = true', 'u.is_active = true'];
+  // الدكتور على اشتراك منتهي (أو مدفعش) مبيظهرش في البحث لحد ما يجدد
+  const where = ['d.is_active = true', 'u.is_active = true', "(d.billing_plan = 'commission' OR d.subscription_expires_at > now())"];
   if (search) {
     const t = p.add(`%${search}%`);
     where.push(`(u.full_name ILIKE ${t} OR s.name ILIKE ${t} OR ${worksAt(`cl.name ILIKE ${t}`)})`);
@@ -159,7 +160,7 @@ router.get('/', ah(async (req, res) => {
 }));
 
 router.get('/me/profile', currentDoctor, ah(async (req, res) => {
-  res.json(repo.doctorOut(req.doctor, await repo.ratingsFor([req.doctor.id])));
+  res.json(repo.doctorOut(req.doctor, await repo.ratingsFor([req.doctor.id]), null, null, true));
 }));
 
 router.get('/me/stats', currentDoctor, ah(async (req, res) => {
@@ -254,7 +255,7 @@ router.put('/:doctor_id', requireRoles('admin', 'doctor'), ah(async (req, res) =
     if (avatar) await update('users', doctor.user_id, avatar, c);
   });
   const fresh = await repo.loadDoctor(id);
-  res.json(repo.doctorOut(fresh, await repo.ratingsFor([id])));
+  res.json(repo.doctorOut(fresh, await repo.ratingsFor([id]), null, null, req.user.role === 'admin' || fresh.user_id === req.user.id));
 }));
 
 router.delete('/:doctor_id', requireRoles('admin'), ah(async (req, res) => {

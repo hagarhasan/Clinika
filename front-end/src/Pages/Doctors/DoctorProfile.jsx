@@ -58,7 +58,7 @@ export default function DoctorProfile() {
   const { id } = useParams();
   const doctorQuery = useDoctor(id);
   const availabilityQuery = useDoctorAvailability(id);
-  useDoctorReviews(id);
+  const reviewsQuery = useDoctorReviews(id);
   const navigate = useNavigate();
   const location = useLocation();
   const { role, user, token } = useAuth();
@@ -550,7 +550,7 @@ export default function DoctorProfile() {
                 <div className="profile-reviews-header">
 
                   <div>
-                    <strong>{doctorData.rating}</strong>
+                    <strong>{Number(doctorData.reviews) > 0 ? Number(doctorData.rating).toFixed(1) : '—'}</strong>
                     <span>/ 5.0</span>
                   </div>
 
@@ -559,20 +559,36 @@ export default function DoctorProfile() {
                       <Star
                         key={star}
                         size={13}
-                        fill="currentColor"
+                        fill={Number(doctorData.reviews) > 0 && star <= Math.round(Number(doctorData.rating)) ? 'currentColor' : 'none'}
                       />
                     ))}
                   </div>
 
-                  <span>{doctorData.reviews} Reviews</span>
+                  <span>{Number(doctorData.reviews) || 0} {Number(doctorData.reviews) === 1 ? 'Review' : 'Reviews'}</span>
 
                 </div>
 
-                <div className="profile-review-placeholder">
-                  <p>
-                    Patient reviews will be displayed here.
-                  </p>
-                </div>
+                {Array.isArray(reviewsQuery.data) && reviewsQuery.data.length > 0 ? (
+                  <ul className="list-unstyled d-flex flex-column gap-3 mt-3 mb-0">
+                    {reviewsQuery.data.map((review) => (
+                      <li key={review.id} className="profile-review-placeholder" style={{ textAlign: 'start' }}>
+                        <div className="d-flex justify-content-between align-items-center mb-1">
+                          <strong style={{ fontSize: 13 }}>{review.patient?.full_name || 'Patient'}</strong>
+                          <span className="profile-reviews-stars">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star key={star} size={12} fill={star <= review.rating ? 'currentColor' : 'none'} />
+                            ))}
+                          </span>
+                        </div>
+                        {review.comment && <p style={{ fontSize: 13 }}>{review.comment}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="profile-review-placeholder">
+                    <p>No reviews yet.</p>
+                  </div>
+                )}
 
               </section>
             </div>

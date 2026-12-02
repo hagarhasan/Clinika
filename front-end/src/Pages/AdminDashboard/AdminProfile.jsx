@@ -9,6 +9,7 @@ import { uploadAvatar } from '../../api/uploadsApi';
 import '../PatientDashboard/patient-profile.css';
 import './admin.css';
 import { formatDateTime, formatShortDate } from './adminUi';
+import AppearanceCard from '../../Components/profile/AppearanceCard';
 
 const MAX_AVATAR_MB = 3;
 
@@ -184,6 +185,7 @@ export default function AdminProfile() {
         )}
       </section>
 
+      <AppearanceCard />
       <PasswordCard />
 
       <section className="cl-pd-card cl-pd-section-card" aria-labelledby="cl-ad-activity-title">

@@ -74,7 +74,10 @@ CREATE TABLE IF NOT EXISTS doctors (
   focus_areas JSON,
   is_verified BOOLEAN NOT NULL DEFAULT FALSE,
   accepting_new_patients BOOLEAN NOT NULL DEFAULT TRUE,
-  offers_online BOOLEAN NOT NULL DEFAULT FALSE
+  offers_online BOOLEAN NOT NULL DEFAULT FALSE,
+  billing_plan VARCHAR(20) NOT NULL DEFAULT 'commission',
+  commission_rate NUMERIC(5, 2) NOT NULL DEFAULT 20,
+  subscription_expires_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS ix_doctors_specialty_id ON doctors (specialty_id);
 CREATE INDEX IF NOT EXISTS ix_doctors_clinic_id ON doctors (clinic_id);
@@ -130,7 +133,10 @@ CREATE TABLE IF NOT EXISTS appointments (
   meeting_link VARCHAR(500),
   clinic_id INTEGER REFERENCES clinics (id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  commission_rate NUMERIC(5, 2),
+  platform_fee NUMERIC(10, 2),
+  doctor_net NUMERIC(10, 2)
 );
 CREATE INDEX IF NOT EXISTS ix_appointments_patient_id ON appointments (patient_id);
 CREATE INDEX IF NOT EXISTS ix_appointments_doctor_id ON appointments (doctor_id);
@@ -248,3 +254,47 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 );
 CREATE INDEX IF NOT EXISTS ix_activity_logs_actor_user_id ON activity_logs (actor_user_id);
 CREATE INDEX IF NOT EXISTS ix_activity_logs_created_at ON activity_logs (created_at);
+
+-- ======================= الدفع والاشتراكات =======================
+-- كل محاولة دفع (اشتراك دكتور أو سداد مستحقات العمولة) صف هنا. الحالة بتتحدد من كولباك Paymob الموقّع (HMAC) بس.
+CREATE TABLE IF NOT EXISTS payments (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
+  doctor_id INTEGER REFERENCES doctors (id) ON DELETE SET NULL,
+  purpose VARCHAR(20) NOT NULL,
+  plan VARCHAR(20),
+  amount_cents INTEGER NOT NULL,
+  currency VARCHAR(5) NOT NULL DEFAULT 'EGP',
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  provider VARCHAR(20) NOT NULL,
+  reference VARCHAR(60) NOT NULL UNIQUE,
+  provider_order_id VARCHAR(40),
+  provider_transaction_id VARCHAR(40),
+  checkout_url TEXT,
+  meta TEXT,
+  raw_callback TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  paid_at TIMESTAMPTZ,
+  CONSTRAINT ck_payment_status CHECK (status IN ('pending', 'paid', 'failed'))
+);
+CREATE INDEX IF NOT EXISTS ix_payments_doctor_id ON payments (doctor_id);
+CREATE INDEX IF NOT EXISTS ix_payments_status ON payments (status);
+CREATE INDEX IF NOT EXISTS ix_payments_provider_order_id ON payments (provider_order_id);
+
+-- دفتر العمولات: صف لكل كشف اتم (completed) لدكتور على خطة النسبة. due = على الدكتور، paid = اتسدد.
+CREATE TABLE IF NOT EXISTS doctor_ledger (
+  id SERIAL PRIMARY KEY,
+  doctor_id INTEGER NOT NULL REFERENCES doctors (id) ON DELETE CASCADE,
+  appointment_id INTEGER REFERENCES appointments (id) ON DELETE SET NULL,
+  kind VARCHAR(20) NOT NULL DEFAULT 'commission',
+  amount NUMERIC(10, 2) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'due',
+  payment_id INTEGER REFERENCES payments (id) ON DELETE SET NULL,
+  settled_at TIMESTAMPTZ,
+  settled_by INTEGER REFERENCES users (id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT uq_ledger_appointment UNIQUE (appointment_id),
+  CONSTRAINT ck_ledger_status CHECK (status IN ('due', 'paid'))
+);
+CREATE INDEX IF NOT EXISTS ix_doctor_ledger_doctor_id ON doctor_ledger (doctor_id);
+CREATE INDEX IF NOT EXISTS ix_doctor_ledger_status ON doctor_ledger (status);

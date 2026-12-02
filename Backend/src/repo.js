@@ -1,6 +1,7 @@
 'use strict';
 
 const { query, one } = require('./db');
+const { isBillingActive, daysLeft } = require('./services/billingMath');
 
 const CLINIC_FIELDS = ['id', 'name', 'address', 'city', 'district', 'phone', 'email', 'description', 'latitude', 'longitude', 'photo_url', 'parking_info', 'is_active'];
 const clinicCols = (alias, prefix) => CLINIC_FIELDS.map((f) => `${alias}.${f} AS ${prefix}${f}`).join(', ');
@@ -75,6 +76,7 @@ const DOCTOR_SELECT = `
   SELECT d.id, d.user_id, d.specialty_id, d.clinic_id, d.bio, d.years_of_experience, d.consultation_fee,
          d.license_number, d.slot_duration_minutes, d.is_active, d.status, d.rejection_reason, d.reviewed_at,
          d.gender, d.title, d.room, d.languages, d.focus_areas, d.is_verified, d.accepting_new_patients, d.offers_online,
+         d.billing_plan, d.commission_rate, d.subscription_expires_at,
          u.first_name, u.last_name, u.full_name, u.email, u.phone, u.avatar_url AS photo_url,
          u.is_active AS user_is_active, u.created_at AS user_created_at,
          s.id AS s_id, s.name AS s_name, s.description AS s_description,
@@ -107,6 +109,10 @@ function mapDoctorRow(r) {
     is_verified: r.is_verified,
     accepting_new_patients: r.accepting_new_patients,
     offers_online: r.offers_online,
+    billing_plan: r.billing_plan || 'commission',
+    commission_rate: Number(r.commission_rate ?? 0),
+    subscription_expires_at: r.subscription_expires_at ?? null,
+    billing_active: isBillingActive({ billing_plan: r.billing_plan || 'commission', subscription_expires_at: r.subscription_expires_at }),
     first_name: r.first_name,
     last_name: r.last_name,
     full_name: r.full_name,
@@ -148,7 +154,8 @@ async function loadDoctorByUser(userId, c) {
   return (await loadDoctors('d.user_id = $1', [userId], '', c))[0] || null;
 }
 
-function doctorOut(d, ratings = {}, nextSlot = null, clinics = null) {
+/** withBilling: بيانات الخطة والاشتراك — للدكتور نفسه وللأدمن بس (مش للعامة) */
+function doctorOut(d, ratings = {}, nextSlot = null, clinics = null, withBilling = false) {
   const [avg, count] = ratings[d.id] || [null, 0];
   return {
     id: d.id,
@@ -181,6 +188,17 @@ function doctorOut(d, ratings = {}, nextSlot = null, clinics = null) {
     credentials: d.credentials || [],
     rating_avg: avg,
     reviews_count: count,
+    ...(withBilling
+      ? {
+          billing: {
+            plan: d.billing_plan,
+            commission_rate: d.commission_rate,
+            subscription_expires_at: d.subscription_expires_at,
+            days_left: daysLeft(d.subscription_expires_at),
+            billing_active: d.billing_active,
+          },
+        }
+      : {}),
     next_available: nextSlot
       ? { appointment_date: nextSlot[0], start_time: nextSlot[1], clinic_id: nextSlot[2] === undefined ? null : nextSlot[2] }
       : null,
@@ -264,7 +282,7 @@ const doctorBrief = (r, rating) => ({
 const APPT_SELECT = `
   SELECT a.id, a.patient_id, a.doctor_id, a.appointment_date, a.start_time, a.end_time, a.status, a.reason,
          a.cancellation_reason, a.cancelled_by, a.reminder_sent, a.consultation_type, a.reference_number,
-         a.fee_at_booking, a.meeting_link, a.clinic_id, a.created_at,
+         a.fee_at_booking, a.meeting_link, a.clinic_id, a.created_at, a.commission_rate, a.platform_fee, a.doctor_net,
          ${PATIENT_BRIEF_COLS}, ${DOCTOR_BRIEF_COLS}, ${clinicCols('ac', 'ac_')}
   FROM appointments a
   ${briefJoins('a.patient_id', 'a.doctor_id')}
@@ -277,8 +295,11 @@ async function loadAppointment(id, c) {
   return (await loadAppointments('a.id = $1', [id], '', c))[0] || null;
 }
 
-async function appointmentsOut(rows, c) {
+/** role: بيحدد مين بيشوف الأرقام المالية (النسبة وصافي الدكتور) — الدكتور والأدمن بس، المريض لأ */
+async function appointmentsOut(rows, c, role) {
   if (!rows.length) return [];
+  const showMoney = role === 'doctor' || role === 'admin';
+  const num = (v) => (v === null || v === undefined ? null : Number(v));
   const ratings = await ratingsFor([...new Set(rows.map((r) => r.doctor_id))], c);
   const reviewedRows = await query('SELECT appointment_id FROM reviews WHERE appointment_id = ANY($1::int[])', [rows.map((r) => r.id)], c);
   const reviewed = new Set(reviewedRows.map((r) => r.appointment_id));
@@ -301,10 +322,11 @@ async function appointmentsOut(rows, c) {
     meeting_link: r.meeting_link ?? null,
     has_review: reviewed.has(r.id),
     created_at: r.created_at,
+    ...(showMoney ? { commission_rate: num(r.commission_rate), platform_fee: num(r.platform_fee), doctor_net: num(r.doctor_net) } : {}),
   }));
 }
-async function appointmentOut(row, c) {
-  return (await appointmentsOut([row], c))[0];
+async function appointmentOut(row, c, role) {
+  return (await appointmentsOut([row], c, role))[0];
 }
 
 const REVIEW_SELECT = `

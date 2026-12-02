@@ -4,9 +4,13 @@ import { RouterProvider, createBrowserRouter } from 'react-router-dom';
 const Privacy = lazy(() => import('./Pages/Privacy/Privacy'));
 const Terms = lazy(() => import('./Pages/Terms/Terms'));
 const Accessibility = lazy(() => import('./Pages/Accessibility/Accessibility'));
+const PaymentResult = lazy(() => import('./Pages/Payment/PaymentResult'));
+const DoctorBilling = lazy(() => import('./Pages/DoctorDashboard/DoctorBilling'));
+const AdminBilling = lazy(() => import('./Pages/AdminDashboard/AdminBilling'));
 const Home = lazy(() => import('./Pages/Home/Home'));
 const ResetPassword = lazy(() => import('./Pages/ResetPassword/ResetPassword'));
 const Login = lazy(() => import('./Pages/Login/Login'));
+const AdminLogin = lazy(() => import('./Pages/AdminLogin/AdminLogin'));
 const Register = lazy(() => import('./Pages/Register/Register'));
 const ForgetPassword = lazy(() => import('./Pages/ForgetPassword/ForgetPassword'));
 import PatientDashboard from './Pages/PatientDashboard/PatientDashboard';
@@ -56,10 +60,13 @@ const router = createBrowserRouter([
       { path: "doctors/doctor_profile/:id", element: <LazyPage component={DoctorProfile} /> },
       { path: "doctors/doctor_profile/:id/book-appointment", element: <LazyPage component={BookAppointment} /> },
       { path: "contact", element: <LazyPage component={Contact} /> },
+      { path: "payment-result", element: <LazyPage component={PaymentResult} /> },
       { path: "about", element: <LazyPage component={About} /> },
     ]
   },
   { path: "login", element: <LazyPage component={Login} /> },
+  { path: "admin-login", element: <LazyPage component={AdminLogin} /> },
+  { path: "admin/login", element: <LazyPage component={AdminLogin} /> },
   { path: "register", element: <LazyPage component={Register} /> },
   { path: "forget-password", element: <LazyPage component={ForgetPassword} /> },
   { path: "reset-password/:token", element: <LazyPage component={ResetPassword} /> },
@@ -81,6 +88,7 @@ const router = createBrowserRouter([
       { index: true, element: <LazyPage component={DoctorOverview} /> },
       { path: "manage-appointments", element: <LazyPage component={DoctorAppointments} /> },
       { path: "manage-availability", element: <LazyPage component={DoctorAvailability} /> },
+      { path: "billing", element: <LazyPage component={DoctorBilling} /> },
       { path: "my-profile", element: <LazyPage component={DoctorDashboardProfile} /> },
       { path: "notifications", element: <LazyPage component={NotificationsPage} /> },
     ]
@@ -91,6 +99,7 @@ const router = createBrowserRouter([
       { path: "manage-doctors", element: <LazyPage component={ManageDoctors} /> },
       { path: "manage-users-and-appointments", element: <LazyPage component={AdminManage} /> },
       { path: "messages", element: <LazyPage component={ContactMessages} /> },
+      { path: "billing", element: <LazyPage component={AdminBilling} /> },
       { path: "catalog", element: <LazyPage component={CatalogManage} /> },
       { path: "reports", element: <LazyPage component={Reports} /> },
       { path: "team", element: <LazyPage component={AdminTeam} /> },

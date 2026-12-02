@@ -11,6 +11,7 @@ const MOUNT = {
   medicalRecords: ['/medical-records', 'Medical Records'], prescriptions: ['/prescriptions', 'Prescriptions'],
   notifications: ['/notifications', 'Notifications'], reviews: ['/reviews', 'Reviews'], admin: ['/admin', 'Admin'],
   uploads: ['/uploads', 'Uploads'], internal: ['/internal', 'Internal'], public: ['', 'Public'],
+  billing: ['/billing', 'Billing'], payments: ['/payments', 'Payments'],
 };
 
 // ---------- helpers ----------
@@ -57,6 +58,7 @@ function fieldSchema(expr) {
   else if (/^bloodType\b/.test(e)) s = { type: 'string', enum: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] };
   else if (/^password\b/.test(e)) s = { type: 'string', minLength: 8, maxLength: 72, format: 'password' };
   else if (/^z\.boolean/.test(e)) s = { type: 'boolean' };
+  else if (/^z\.literal\(/.test(e)) s = { type: 'string', enum: [/'([^']+)'/.exec(e)[1]] };
   else if (/^z\.enum\(/.test(e)) s = { type: 'string', enum: [...e.slice(e.indexOf('['), e.indexOf(']') + 1).matchAll(/'([^']+)'/g)].map((m) => m[1]) };
   else if (/^z\.array\(/.test(e)) {
     const inner = /^z\.array\(\s*(?:S\.)?([\w.()]+?)\)/.exec(e);
@@ -78,7 +80,8 @@ function fieldSchema(expr) {
   return { schema: s, required };
 }
 
-function parseFields(body) {
+function parseFields(rawBody) {
+  const body = rawBody.replace(/^\s*\/\/.*$/gm, ''); // تعليقات الأسطر الكاملة
   const props = {};
   const required = [];
   for (const item of splitTop(body)) {

@@ -47,6 +47,12 @@
     },
     {
       "name": "Public"
+    },
+    {
+      "name": "Billing"
+    },
+    {
+      "name": "Payments"
     }
   ],
   "paths": {
@@ -56,7 +62,6 @@
           "Auth"
         ],
         "summary": "POST /auth/register",
-        "description": "تسجيل مريض جديد (الأطباء والأدمن بيتعملوا من لوحة الإدارة)",
         "parameters": [],
         "responses": {
           "201": {
@@ -84,7 +89,6 @@
           "Auth"
         ],
         "summary": "POST /auth/register/doctor",
-        "description": "طلب انضمام دكتور: بيتعمل بحالة pending ومينفعش يسجل دخول لحد ما الأدمن يوافق",
         "parameters": [],
         "responses": {
           "201": {
@@ -112,7 +116,6 @@
           "Auth"
         ],
         "summary": "POST /auth/login",
-        "description": "Login بـ JSON (للـ React)",
         "parameters": [],
         "responses": {
           "200": {
@@ -140,7 +143,6 @@
           "Auth"
         ],
         "summary": "POST /auth/token",
-        "description": "OAuth2 form login (كان لزر Authorize في Swagger)",
         "parameters": [],
         "responses": {
           "200": {
@@ -237,7 +239,6 @@
           "Auth"
         ],
         "summary": "POST /auth/change-password",
-        "description": "بيغيّر الباسورد ويقفل كل الجلسات التانية. بيرجّع توكن جديد للجلسة الحالية عشان متتفصلش",
         "parameters": [],
         "responses": {
           "200": {
@@ -273,7 +274,6 @@
           "Auth"
         ],
         "summary": "POST /auth/forgot-password",
-        "description": "بيرجّع نفس الرد دايمًا (حتى لو الإيميل مش موجود) عشان محدش يعرف مين مسجل",
         "parameters": [],
         "responses": {
           "200": {
@@ -301,7 +301,6 @@
           "Auth"
         ],
         "summary": "GET /auth/reset-password/validate",
-        "description": "الفرونت ينادي عليه أول ما صفحة الريسيت تفتح عشان يعرض رسالة لو اللينك منتهي",
         "parameters": [
           {
             "name": "token",
@@ -1097,7 +1096,6 @@
           "Doctors"
         ],
         "summary": "DELETE /doctors/{doctor_id}",
-        "description": "Soft delete: بنوقف الدكتور والحساب عشان نحافظ على السجلات الطبية القديمة\n\n**Roles:** admin",
         "parameters": [
           {
             "name": "doctor_id",
@@ -1126,7 +1124,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/doctors/{doctor_id}/credentials": {
@@ -1253,7 +1252,6 @@
           "Doctors"
         ],
         "summary": "GET /doctors/{doctor_id}/availability",
-        "description": "عدد المواعيد المتاحة لكل يوم في الفترة القادمة (للـ calendar في الفرونت)",
         "parameters": [
           {
             "name": "doctor_id",
@@ -1323,7 +1321,6 @@
           "Doctors"
         ],
         "summary": "PUT /doctors/{doctor_id}/schedules",
-        "description": "يستبدل الجدول الأسبوعي بالكامل. day_of_week: 0=الاثنين ... 6=الأحد\n\n**Roles:** admin, doctor",
         "parameters": [
           {
             "name": "doctor_id",
@@ -1365,7 +1362,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin, doctor"
       }
     },
     "/doctors/{doctor_id}/time-off": {
@@ -1602,7 +1600,6 @@
           "Patients"
         ],
         "summary": "GET /patients/me/stats",
-        "description": "عدّادات داشبورد المريض + أقرب موعد قادم\n\n**Roles:** patient",
         "parameters": [],
         "responses": {
           "200": {
@@ -1619,7 +1616,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** patient"
       }
     },
     "/patients": {
@@ -1628,7 +1626,6 @@
           "Patients"
         ],
         "summary": "GET /patients",
-        "description": "الأدمن يشوف كل المرضى، الدكتور يشوف مرضاه فقط (اللي ليهم حجوزات معاه)\n\n**Roles:** admin, doctor",
         "parameters": [
           {
             "name": "q",
@@ -1678,7 +1675,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin, doctor"
       }
     },
     "/patients/{patient_id}": {
@@ -1854,7 +1852,15 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "العدد الكلي بعد الفلاتر"
+              }
+            }
           },
           "401": {
             "description": "Not authenticated"
@@ -2657,7 +2663,6 @@
           "Admin"
         ],
         "summary": "GET /admin/reports/appointments",
-        "description": "تقرير الحجوزات: يومي حسب الحالة + حسب الدكتور\n\n**Roles:** admin",
         "parameters": [
           {
             "name": "date_from",
@@ -2696,7 +2701,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/admin/users": {
@@ -2783,7 +2789,6 @@
           "Admin"
         ],
         "summary": "POST /admin/users",
-        "description": "إنشاء أدمن جديد (الأطباء بيتعملوا من POST /doctors)\n\n**Roles:** admin",
         "parameters": [],
         "responses": {
           "201": {
@@ -2813,7 +2818,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/admin/users/{user_id}/status": {
@@ -2935,15 +2941,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
-            "headers": {
-              "X-Total-Count": {
-                "schema": {
-                  "type": "integer"
-                },
-                "description": "العدد الكلي بعد الفلاتر"
-              }
-            }
+            "description": "Successful Response"
           },
           "401": {
             "description": "Not authenticated"
@@ -2969,7 +2967,6 @@
           "Admin"
         ],
         "summary": "GET /admin/doctors",
-        "description": "كل الدكاترة بكل الحالات (للوحة الأدمن). X-Total-Count فيه العدد الكلي بعد الفلاتر\n\n**Roles:** admin",
         "parameters": [
           {
             "name": "limit",
@@ -3019,7 +3016,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/admin/doctors/counts": {
@@ -3028,7 +3026,6 @@
           "Admin"
         ],
         "summary": "GET /admin/doctors/counts",
-        "description": "عدّاد لكل حالة للتابات\n\n**Roles:** admin",
         "parameters": [],
         "responses": {
           "200": {
@@ -3045,7 +3042,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/admin/doctors/export": {
@@ -3054,7 +3052,6 @@
           "Admin"
         ],
         "summary": "GET /admin/doctors/export",
-        "description": "Export Roster: ملف CSV بكل الدكاترة\n\n**Roles:** admin",
         "parameters": [
           {
             "name": "status",
@@ -3083,7 +3080,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/admin/doctors/{doctor_id}": {
@@ -3092,7 +3090,6 @@
           "Admin"
         ],
         "summary": "GET /admin/doctors/{doctor_id}",
-        "description": "تفاصيل الدكتور لمراجعة الطلب (بيشتغل مع كل الحالات)\n\n**Roles:** admin",
         "parameters": [
           {
             "name": "doctor_id",
@@ -3121,7 +3118,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/admin/doctors/{doctor_id}/review": {
@@ -3130,7 +3128,6 @@
           "Admin"
         ],
         "summary": "PATCH /admin/doctors/{doctor_id}/review",
-        "description": "موافقة أو رفض طلب انضمام دكتور\n\n**Roles:** admin",
         "parameters": [
           {
             "name": "doctor_id",
@@ -3169,7 +3166,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/admin/doctors/{doctor_id}/verify": {
@@ -3220,7 +3218,106 @@
         "description": "**Roles:** admin"
       }
     },
+    "/admin/patients/counts": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "GET /admin/patients/counts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: admin"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "description": "**Roles:** admin"
+      }
+    },
     "/admin/patients": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "GET /admin/patients",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "العدد الكلي بعد الفلاتر"
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: admin"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "description": "**Roles:** admin"
+      },
       "post": {
         "tags": [
           "Admin"
@@ -3304,7 +3401,6 @@
           "Admin"
         ],
         "summary": "GET /admin/activity",
-        "description": "======================= Recent activity / contact messages =======================\n\n**Roles:** admin",
         "parameters": [
           {
             "name": "limit",
@@ -3346,7 +3442,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/admin/contact-messages": {
@@ -3469,13 +3566,295 @@
         "description": "**Roles:** admin"
       }
     },
+    "/admin/billing/overview": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "GET /admin/billing/overview",
+        "description": "======================= Billing: اشتراكات + عمولات ======================= ملخص مالي للمنصة\n\n**Roles:** admin",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: admin"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/billing/payments": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "GET /admin/billing/payments",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "paid",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "subscription",
+                "dues"
+              ]
+            }
+          },
+          {
+            "name": "doctor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "العدد الكلي بعد الفلاتر"
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: admin"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "description": "**Roles:** admin"
+      }
+    },
+    "/admin/billing/ledger": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "GET /admin/billing/ledger",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due",
+                "paid"
+              ]
+            }
+          },
+          {
+            "name": "doctor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "العدد الكلي بعد الفلاتر"
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: admin"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "description": "**Roles:** admin"
+      }
+    },
+    "/admin/billing/ledger/{ledger_id}/settle": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "PATCH /admin/billing/ledger/{ledger_id}/settle",
+        "description": "تسوية يدوية (الدكتور سدّد كاش أو تحويل بنكي خارج المنصة)\n\n**Roles:** admin",
+        "parameters": [
+          {
+            "name": "ledger_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: admin"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/doctors/{doctor_id}/subscription": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "POST /admin/doctors/{doctor_id}/subscription",
+        "description": "منح/تجديد اشتراك يدويًا (مثلًا الدكتور دفع تحويل بنكي أو InstaPay). بيتسجل كعملية دفع provider = manual.\n\n**Roles:** admin",
+        "parameters": [
+          {
+            "name": "doctor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: admin"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantSubscriptionIn"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/uploads/avatar": {
       "post": {
         "tags": [
           "Uploads"
         ],
         "summary": "POST /uploads/avatar",
-        "description": "يرفع الصورة الشخصية ويحطها على حساب المستخدم (مريض/دكتور/أدمن)",
         "parameters": [],
         "responses": {
           "200": {
@@ -3520,7 +3899,6 @@
           "Uploads"
         ],
         "summary": "POST /uploads/image",
-        "description": "رفع صورة عامة (مثلًا صورة عيادة). بيرجّع الرابط، والأدمن يحطه في PUT /clinics/{id} كـ photo_url\n\n**Roles:** admin",
         "parameters": [],
         "responses": {
           "200": {
@@ -3559,7 +3937,8 @@
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "description": "**Roles:** admin"
       }
     },
     "/internal/send-reminders": {
@@ -3568,7 +3947,6 @@
           "Internal"
         ],
         "summary": "GET /internal/send-reminders",
-        "description": "Vercel Cron بينادي الـ endpoint ده يوميا ويبعت Authorization: Bearer <CRON_SECRET>",
         "parameters": [],
         "responses": {
           "200": {
@@ -3583,7 +3961,6 @@
           "Public"
         ],
         "summary": "GET /public/stats",
-        "description": "أرقام الصفحة الرئيسية (48+ دكتور...). كلها حقيقية من الداتابيز",
         "parameters": [],
         "responses": {
           "200": {
@@ -3629,6 +4006,438 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ContactIn"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/billing/plans": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "GET /billing/plans",
+        "description": "الخطط والأسعار (عامة — بتتعرض في صفحة تسجيل الدكتور)",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/billing/me": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "GET /billing/me",
+        "description": "ملخص الفوترة للدكتور\n\n**Roles:** doctor",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: doctor"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/billing/subscription/checkout": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "POST /billing/subscription/checkout",
+        "description": "دفع اشتراك (أول مرة، تجديد، أو تغيير من نسبة لاشتراك). بيرجّع checkout_url والفرونت يحوّل المستخدم عليه.\n\n**Roles:** doctor",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: doctor"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionCheckoutIn"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/billing/plan": {
+      "put": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "PUT /billing/plan",
+        "description": "التحويل لخطة النسبة. لو لسه عنده أيام اشتراك لازم يأكد إنه هيخسرها.\n\n**Roles:** doctor",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: doctor"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanChangeIn"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/billing/dues/checkout": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "POST /billing/dues/checkout",
+        "description": "سداد مستحقات العمولة كلها دفعة واحدة\n\n**Roles:** doctor",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: doctor"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/billing/payments": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "GET /billing/payments",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "العدد الكلي بعد الفلاتر"
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: doctor"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "description": "**Roles:** doctor"
+      }
+    },
+    "/billing/ledger": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "GET /billing/ledger",
+        "description": "دفتر العمولات: كل كشف اتخصم منه كام، وحالته (due = لسه عليك، paid = اتسدد)\n\n**Roles:** doctor",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due",
+                "paid"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "العدد الكلي بعد الفلاتر"
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: doctor"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/billing/earnings": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "GET /billing/earnings",
+        "description": "ملخص الأرباح لفترة (الافتراضي آخر 30 يوم): إجمالي الكشوفات، العمولة، الصافي، والمتوقع من المواعيد الجاية\n\n**Roles:** doctor",
+        "parameters": [
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Allowed roles: doctor"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/payments/paymob/webhook": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "POST /payments/paymob/webhook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/payments/return": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "GET /payments/return",
+        "description": "المستخدم بيرجع هنا من صفحة الدفع. بنوجّهه للفرونت بالحالة اللي في الداتابيز (مش من الـ query).",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/payments/status/{reference}": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "GET /payments/status/{reference}",
+        "description": "الفرونت بيسأل هنا بعد الرجوع لحد ما الحالة تبقى paid أو failed (المرجع unguessable فمفيش داعي لتسجيل دخول)",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        }
+      }
+    },
+    "/payments/mock/checkout/{reference}": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "GET /payments/mock/checkout/{reference}",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        }
+      }
+    },
+    "/payments/mock/complete": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "POST /payments/mock/complete",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockCompleteIn"
               }
             }
           }
@@ -3764,6 +4573,15 @@
             "type": "string",
             "maxLength": 2000,
             "nullable": true
+          },
+          "billing_plan": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly",
+              "commission"
+            ],
+            "default": "commission"
           }
         },
         "required": [
@@ -4349,6 +5167,15 @@
           "is_verified": {
             "type": "boolean",
             "default": false
+          },
+          "billing_plan": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly",
+              "commission"
+            ],
+            "default": "commission"
           }
         },
         "required": [
@@ -4878,6 +5705,80 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "SubscriptionCheckoutIn": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly"
+            ]
+          }
+        },
+        "required": [
+          "plan"
+        ]
+      },
+      "PlanChangeIn": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "commission"
+            ]
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "plan"
+        ]
+      },
+      "GrantSubscriptionIn": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 255,
+            "nullable": true
+          }
+        },
+        "required": [
+          "plan"
+        ]
+      },
+      "MockCompleteIn": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 60
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "success",
+              "fail"
+            ]
+          }
+        },
+        "required": [
+          "reference",
+          "outcome"
         ]
       }
     },

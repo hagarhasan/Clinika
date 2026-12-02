@@ -5,6 +5,7 @@ import { useAppointmentActions } from '../../hooks/useAppointments';
 import Modal from '../../Components/ui/Modal';
 import MeetingLinkForm from '../../Components/appointments/MeetingLinkForm';
 import PatientRecordsModal from '../../Components/records/PatientRecordsModal';
+import AppointmentMoney from '../../Components/billing/AppointmentMoney';
 
 const TABS = [
   { id: 'all', label: 'All' },
@@ -201,6 +202,7 @@ export default function DoctorAppointments() {
                   {a.reason && (
                     <div style={{ fontSize: 13, color: C.text, marginTop: 5 }}>Reason: &ldquo;{a.reason}&rdquo;</div>
                   )}
+                  <AppointmentMoney appointment={a} />
                   {isOnline && ['pending', 'confirmed'].includes(stKey) && !a.meeting_link && (
                     <div style={{ fontSize: 12, color: C.errText, marginTop: 5 }}>
                       <i className="fa-solid fa-video" /> No meeting link yet. Open details to add one.
@@ -214,7 +216,7 @@ export default function DoctorAppointments() {
                   View Details
                 </button>
 
-                {stKey !== 'cancelled' && stKey !== 'rejected' && (
+                {['confirmed', 'completed'].includes(stKey) && (
                   <button type="button" onClick={() => setRecordsFor(a)} style={btn(C.low, C.text, { ...small, border: `1px solid ${C.border}` })}>
                     Records &amp; Rx
                   </button>
@@ -266,6 +268,7 @@ export default function DoctorAppointments() {
             <dd className="col-8">{selected.appointment_date ? dayText(selected.appointment_date) : '-'}{selected.start_time ? ` • ${to12(hhmm(selected.start_time))}` : ''}</dd>
             <dt className="col-4">Type</dt><dd className="col-8">{selected.consultation_type === 'online' ? 'Online' : `In-person${selected.clinic?.name ? ` (${selected.clinic.name})` : ''}`}</dd>
             {selected.fee_at_booking != null && (<><dt className="col-4">Fee</dt><dd className="col-8">{selected.fee_at_booking} EGP</dd></>)}
+            {selected.fee_at_booking != null && Number(selected.commission_rate) > 0 && (<><dt className="col-4">Commission</dt><dd className="col-8">{selected.commission_rate}% · {selected.platform_fee} EGP</dd><dt className="col-4">You keep</dt><dd className="col-8">{selected.doctor_net} EGP</dd></>)}
             {selected.reference_number && (<><dt className="col-4">Reference</dt><dd className="col-8">{selected.reference_number}</dd></>)}
             {selected.reason && (<><dt className="col-4">Reason</dt><dd className="col-8">{selected.reason}</dd></>)}
             {selected.cancellation_reason && (<><dt className="col-4">Cancelled</dt><dd className="col-8">{selected.cancellation_reason}{selected.cancelled_by ? ` (by ${selected.cancelled_by})` : ''}</dd></>)}

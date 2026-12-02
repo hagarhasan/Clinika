@@ -3,6 +3,10 @@ import { Helmet } from "react-helmet-async";
 import { Link, useNavigate } from "react-router-dom";
 import { register, registerDoctor } from "../../api/authApi";
 import { useAuth } from "../../context/AuthContext";
+import { useSpecialties } from "../../hooks/useReferenceData";
+import PlanPicker from "../../Components/billing/PlanPicker";
+import { goToCheckout } from "../../utils/billing";
+import "../../Components/billing/billing.css";
 import {
   ArrowLeft,
   ArrowRight,
@@ -35,6 +39,17 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  // Doctor-only fields (the backend requires specialty and license number)
+  const [specialtyId, setSpecialtyId] = useState("");
+  const [licenseNumber, setLicenseNumber] = useState("");
+  const [yearsOfExperience, setYearsOfExperience] = useState("");
+  const [consultationFee, setConsultationFee] = useState("");
+  const [billingPlan, setBillingPlan] = useState(null);
+  const [planInvalid, setPlanInvalid] = useState(false);
+  const [doctorDone, setDoctorDone] = useState(null);
+  const specialtiesQuery = useSpecialties();
+  const specialties = Array.isArray(specialtiesQuery.data?.data) ? specialtiesQuery.data.data : [];
 useEffect(() => {
   if (token) {
     if (role === "doctor") {
@@ -64,6 +79,12 @@ useEffect(() => {
       return;
     }
 
+    if (accountType === "doctor" && !billingPlan) {
+      setPlanInvalid(true);
+      setError("Please choose how you want to pay Clinika.");
+      return;
+    }
+
     const data = {
       full_name: fullName.trim(),
       first_name: nameParts[0],
@@ -73,17 +94,35 @@ useEffect(() => {
       phone: phone.startsWith("+20") ? phone : `+20${phone}`,
     };
 
+    if (accountType === "doctor") {
+      data.specialty_id = Number(specialtyId) || specialtyId;
+      data.license_number = licenseNumber.trim();
+      if (yearsOfExperience !== "") data.years_of_experience = Number(yearsOfExperience);
+      if (consultationFee !== "") data.consultation_fee = Number(consultationFee);
+      data.billing_plan = billingPlan;
+    }
+
     setLoading(true);
 
     try {
-      if (accountType === "patient") await register(data);
-      else await registerDoctor(data);
-
-      setSuccess(
-        accountType === "patient"
-          ? "Account created successfully! You can now sign in."
-          : "Doctor registration submitted successfully. Your account is pending approval."
-      );
+      if (accountType === "patient") {
+        await register(data);
+        setSuccess("Account created successfully! You can now sign in.");
+      } else {
+        const res = await registerDoctor(data);
+        const billing = res?.billing || {};
+        if (billing.checkout_url) {
+          setSuccess("Request received. Taking you to the secure payment page…");
+          setDoctorDone({ plan: billingPlan, redirecting: true });
+          goToCheckout(billing.checkout_url);
+          return;
+        }
+        setDoctorDone({
+          plan: billingPlan,
+          message: res?.message,
+          paymentError: billing.payment_error || "",
+        });
+      }
     } catch (err) {
       setError(
         err?.message ||
@@ -320,6 +359,69 @@ useEffect(() => {
 
                 </div>
 
+                {accountType === "doctor" && (
+                  <>
+                    <div className="register-field">
+                      <label htmlFor="register-specialty">
+                        Specialty <span>*</span>
+                      </label>
+                      <select
+                        id="register-specialty"
+                        value={specialtyId}
+                        onChange={(e) => setSpecialtyId(e.target.value)}
+                        required
+                      >
+                        <option value="">
+                          {specialtiesQuery.isLoading ? "Loading…" : "Select your specialty"}
+                        </option>
+                        {specialties.map((sp) => (
+                          <option key={sp.id} value={sp.id}>{sp.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="register-field">
+                      <label htmlFor="register-license">
+                        Medical License Number <span>*</span>
+                      </label>
+                      <input
+                        id="register-license"
+                        type="text"
+                        placeholder="Syndicate license number"
+                        value={licenseNumber}
+                        onChange={(e) => setLicenseNumber(e.target.value)}
+                        required
+                        minLength={3}
+                      />
+                    </div>
+
+                    <div className="register-field">
+                      <label htmlFor="register-years">Years of Experience</label>
+                      <input
+                        id="register-years"
+                        type="number"
+                        min="0"
+                        max="70"
+                        placeholder="e.g. 8"
+                        value={yearsOfExperience}
+                        onChange={(e) => setYearsOfExperience(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="register-field">
+                      <label htmlFor="register-fee">Consultation Fee (EGP)</label>
+                      <input
+                        id="register-fee"
+                        type="number"
+                        min="0"
+                        placeholder="e.g. 300"
+                        value={consultationFee}
+                        onChange={(e) => setConsultationFee(e.target.value)}
+                      />
+                    </div>
+                  </>
+                )}
+
                 {/* Password */}
                 <div className="register-field">
 
@@ -409,6 +511,20 @@ useEffect(() => {
 
                 </div>
 
+                {accountType === "doctor" && (
+                  <div className="register-field">
+                    <label>
+                      How would you like to pay Clinika? <span>*</span>
+                    </label>
+                    <PlanPicker
+                      value={billingPlan}
+                      onChange={(v) => { setBillingPlan(v); setPlanInvalid(false); }}
+                      disabled={loading || Boolean(doctorDone)}
+                      invalid={planInvalid}
+                    />
+                  </div>
+                )}
+
                 {/* Terms */}
                 <label className="register-terms">
 
@@ -436,7 +552,7 @@ useEffect(() => {
                 <button
                   type="submit"
                   className="register-submit"
-                  disabled={loading}
+                  disabled={loading || Boolean(doctorDone)}
                 >
 
                   <span>
@@ -455,6 +571,21 @@ useEffect(() => {
                   <p className="register-error" role="alert">
                     {error}
                   </p>
+                )}
+
+                {doctorDone && !doctorDone.redirecting && (
+                  <div className="bl-doctor-done" role="status">
+                    <h3>Your request was received</h3>
+                    <p>{doctorDone.message || "You will be able to sign in once an admin approves your account."}</p>
+                    {doctorDone.paymentError && <p>{doctorDone.paymentError}</p>}
+                    <ol>
+                      <li>An admin reviews your license details.</li>
+                      <li>{doctorDone.plan === "commission"
+                        ? "Once approved you can sign in and start receiving bookings. Nothing to pay upfront."
+                        : "Once approved and your subscription is paid, patients can find and book you."}</li>
+                    </ol>
+                    <p style={{ marginTop: "0.7rem" }}><Link to="/">Back to Home</Link></p>
+                  </div>
                 )}
 
                 {success && (

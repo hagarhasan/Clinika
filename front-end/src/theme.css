@@ -1,0 +1,598 @@
+/* ==========================================================================
+   Clinika Theme Styles (Light & Dark Mode)
+   ========================================================================== */
+
+/* Light defaults for the doctor-dashboard palette (used by inline styles via the C object). */
+:root {
+  --doc-primary: #0050cb;
+  --doc-text: #191c1e;
+  --doc-muted: #424655;
+  --doc-secondary: #d7e4f4;
+  --doc-low: #f2f4f6;
+  --doc-container: #eceef0;
+  --doc-high: #e6e8ea;
+  --doc-white: #ffffff;
+  --doc-border: #c2c6d8;
+  --doc-outline: #737687;
+  --doc-err-bg: #ffdad6;
+  --doc-err-text: #93000a;
+  --doc-error: #ba1a1a;
+  --doc-primary-fixed: #dae1ff;
+  --doc-sec: #53606d;
+  --doc-card-shadow: 0 1px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* Dark Mode Variables.
+   `:root[...]` (0,2,0) is needed so these beat the `:root` light tokens declared in
+   dashboard.css / index.css, which are loaded later (lazily) and have the same
+   specificity as a bare attribute selector. */
+:root[data-bs-theme="dark"],
+:root.theme-dark {
+  /* Public-site tokens (index.css) */
+  --cl-bg: #0b1320;
+  --cl-surface: #0b1320;
+  --cl-surface-card: #111c2e;
+  --cl-surface-low: #0f172a;
+  --cl-surface-high: #1e2d42;
+  --cl-border: #1e2d42;
+  --cl-border-subtle: #16233a;
+  --cl-text: #e2e8f0;
+  --cl-text-muted: #94a3b8;
+  --cl-text-variant: #cbd5e1;
+  --cl-secondary: #94a3b8;
+  --cl-secondary-container: #1e2d42;
+  --cl-on-secondary-container: #cbd5e1;
+  --cl-emergency-bg: #1e2d42;
+  --cl-primary: #60a5fa;
+  --cl-error: #f87171;
+  --cl-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --cl-shadow-navbar: 0 1px 8px rgba(0, 0, 0, 0.5);
+  --cl-shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
+
+  /* Bootstrap / dashboard accents */
+  --bs-link-color: #60a5fa;
+  --bs-link-hover-color: #93c5fd;
+  --dash-primary-hover: #3b82f6;
+  --dash-success: #4ade80;
+  --dash-success-soft: rgba(34, 197, 94, 0.16);
+  --dash-warning: #fbbf24;
+  --dash-warning-soft: rgba(245, 158, 11, 0.16);
+  --dash-danger: #f87171;
+  --dash-danger-soft: rgba(239, 68, 68, 0.16);
+  --dash-info: #38bdf8;
+  --dash-info-soft: rgba(14, 165, 233, 0.16);
+
+  /* Doctor dashboard palette */
+  --doc-primary: #60a5fa;
+  --doc-text: #e2e8f0;
+  --doc-muted: #94a3b8;
+  --doc-secondary: #1e2d42;
+  --doc-low: #0f172a;
+  --doc-container: #1e2d42;
+  --doc-high: #243349;
+  --doc-white: #111c2e;
+  --doc-border: #2a3b54;
+  --doc-outline: #64748b;
+  --doc-err-bg: rgba(239, 68, 68, 0.18);
+  --doc-err-text: #fca5a5;
+  --doc-error: #f87171;
+  --doc-primary-fixed: rgba(59, 130, 246, 0.2);
+  --doc-sec: #94a3b8;
+  --doc-card-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-bs-theme="dark"],
+:root.theme-dark {
+  --bs-body-bg: #0b1320;
+  --bs-body-color: #e2e8f0;
+  --bs-border-color: #1e2d42;
+  --bs-tertiary-bg: #0f172a;
+  --bs-secondary-bg: #142033;
+
+  /* Dashboard system tokens */
+  --dash-page: #0b1320;
+  --dash-surface: #111c2e;
+  --dash-border: #1e2d42;
+  --dash-text: #f1f5f9;
+  --dash-muted: #94a3b8;
+  --dash-gray-50: #0f172a;
+  --dash-gray-100: #152238;
+  --dash-gray-200: #1e2d42;
+  --dash-gray-300: #334155;
+  --dash-gray-500: #64748b;
+  --dash-gray-600: #94a3b8;
+  --dash-gray-700: #cbd5e1;
+  --dash-gray-900: #f8fafc;
+  --dash-primary-soft: rgba(37, 99, 235, 0.2);
+
+  /* Shadows */
+  --dash-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --dash-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --dash-shadow-md: 0 12px 30px rgba(0, 0, 0, 0.55);
+
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   Public Site Dark Mode Overrides
+   ========================================================================== */
+
+:root[data-bs-theme="dark"] body,
+:root.theme-dark body {
+  background-color: #0b1320;
+  color: #e2e8f0;
+}
+
+/* Navbar */
+:root[data-bs-theme="dark"] .clinika-navbar,
+:root.theme-dark .clinika-navbar {
+  background: rgba(11, 19, 32, 0.94) !important;
+  border-bottom: 1px solid #1e2d42 !important;
+  backdrop-filter: blur(14px);
+}
+
+:root[data-bs-theme="dark"] .clinika-navbar .nav-link,
+:root.theme-dark .clinika-navbar .nav-link {
+  color: #94a3b8;
+}
+
+:root[data-bs-theme="dark"] .clinika-navbar .nav-link:hover,
+:root[data-bs-theme="dark"] .clinika-navbar .nav-link.active,
+:root.theme-dark .clinika-navbar .nav-link:hover,
+:root.theme-dark .clinika-navbar .nav-link.active {
+  color: #60a5fa !important;
+}
+
+/* Cards & Containers across site */
+:root[data-bs-theme="dark"] .card,
+:root[data-bs-theme="dark"] .home-doctor-card,
+:root[data-bs-theme="dark"] .home-specialty-card,
+:root[data-bs-theme="dark"] .doctor-card,
+:root[data-bs-theme="dark"] .profile-section-card,
+:root[data-bs-theme="dark"] .profile-header-card,
+:root[data-bs-theme="dark"] .profile-booking-card,
+:root[data-bs-theme="dark"] .booking-doctor-card,
+:root[data-bs-theme="dark"] .booking-step-card,
+:root[data-bs-theme="dark"] .cl-pd-card,
+:root.theme-dark .card,
+:root.theme-dark .home-doctor-card,
+:root.theme-dark .home-specialty-card,
+:root.theme-dark .doctor-card,
+:root.theme-dark .profile-section-card,
+:root.theme-dark .profile-header-card,
+:root.theme-dark .profile-booking-card,
+:root.theme-dark .booking-doctor-card,
+:root.theme-dark .booking-step-card,
+:root.theme-dark .cl-pd-card {
+  background-color: #111c2e !important;
+  border-color: #1e2d42 !important;
+  color: #e2e8f0 !important;
+}
+
+/* Dropdown menus & Modals */
+:root[data-bs-theme="dark"] .dropdown-menu,
+:root[data-bs-theme="dark"] .modal-content,
+:root[data-bs-theme="dark"] .offcanvas,
+:root.theme-dark .dropdown-menu,
+:root.theme-dark .modal-content,
+:root.theme-dark .offcanvas {
+  background-color: #111c2e !important;
+  border-color: #1e2d42 !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-bs-theme="dark"] .dropdown-item,
+:root.theme-dark .dropdown-item {
+  color: #cbd5e1 !important;
+}
+
+:root[data-bs-theme="dark"] .dropdown-item:hover,
+:root.theme-dark .dropdown-item:hover {
+  background-color: #1e2d42 !important;
+  color: #ffffff !important;
+}
+
+:root[data-bs-theme="dark"] .dropdown-divider,
+:root.theme-dark .dropdown-divider {
+  border-color: #1e2d42 !important;
+}
+
+/* Form controls & inputs */
+:root[data-bs-theme="dark"] .form-control,
+:root[data-bs-theme="dark"] .form-select,
+:root[data-bs-theme="dark"] .input-group-text,
+:root.theme-dark .form-control,
+:root.theme-dark .form-select,
+:root.theme-dark .input-group-text {
+  background-color: #0d1726 !important;
+  border-color: #1e2d42 !important;
+  color: #f1f5f9 !important;
+}
+
+:root[data-bs-theme="dark"] .form-control:focus,
+:root[data-bs-theme="dark"] .form-select:focus,
+:root.theme-dark .form-control:focus,
+:root.theme-dark .form-select:focus {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 0.25rem rgba(59, 130, 246, 0.2) !important;
+}
+
+/* Home Page Sections */
+:root[data-bs-theme="dark"] .home-hero-badge,
+:root[data-bs-theme="dark"] .home-section-badge,
+:root.theme-dark .home-hero-badge,
+:root.theme-dark .home-section-badge {
+  background: rgba(37, 99, 235, 0.16) !important;
+  border-color: rgba(59, 130, 246, 0.3) !important;
+  color: #93c5fd !important;
+}
+
+:root[data-bs-theme="dark"] .home-search-panel,
+:root.theme-dark .home-search-panel {
+  background: #111c2e !important;
+  border: 1px solid #1e2d42 !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45) !important;
+}
+
+:root[data-bs-theme="dark"] .home-muted,
+:root[data-bs-theme="dark"] .text-muted,
+:root.theme-dark .home-muted,
+:root.theme-dark .text-muted {
+  color: #94a3b8 !important;
+}
+
+:root[data-bs-theme="dark"] h1,
+:root[data-bs-theme="dark"] h2,
+:root[data-bs-theme="dark"] h3,
+:root[data-bs-theme="dark"] h4,
+:root[data-bs-theme="dark"] h5,
+:root[data-bs-theme="dark"] h6,
+:root.theme-dark h1,
+:root.theme-dark h2,
+:root.theme-dark h3,
+:root.theme-dark h4,
+:root.theme-dark h5,
+:root.theme-dark h6 {
+  color: #f8fafc;
+}
+
+:root[data-bs-theme="dark"] .footer,
+:root.theme-dark .footer {
+  background-color: #070d17 !important;
+  border-top: 1px solid #1e2d42 !important;
+}
+
+/* ==========================================================================
+   Dashboard Dark Mode Overrides
+   ========================================================================== */
+
+:root[data-bs-theme="dark"] .cl-pd-topbar,
+:root.theme-dark .cl-pd-topbar {
+  background: rgba(17, 28, 46, 0.94) !important;
+  border-bottom: 1px solid #1e2d42 !important;
+}
+
+:root[data-bs-theme="dark"] .cl-pd-sidebar,
+:root.theme-dark .cl-pd-sidebar {
+  background: #111c2e !important;
+  border-right: 1px solid #1e2d42 !important;
+}
+
+:root[data-bs-theme="dark"] .cl-pd-sidebar__user,
+:root.theme-dark .cl-pd-sidebar__user {
+  background: #0d1726 !important;
+  border-color: #1e2d42 !important;
+}
+
+:root[data-bs-theme="dark"] .cl-pd-nav__link,
+:root.theme-dark .cl-pd-nav__link {
+  color: #94a3b8 !important;
+}
+
+:root[data-bs-theme="dark"] .cl-pd-nav__link:hover,
+:root.theme-dark .cl-pd-nav__link:hover {
+  background: #152238 !important;
+  color: #f1f5f9 !important;
+}
+
+:root[data-bs-theme="dark"] .cl-pd-nav__link.is-active,
+:root.theme-dark .cl-pd-nav__link.is-active {
+  background: rgba(37, 99, 235, 0.2) !important;
+  color: #60a5fa !important;
+}
+
+/* Inlined card styles in DoctorDashboard */
+:root[data-bs-theme="dark"] [style*="background-color: rgb(255, 255, 255)"],
+:root[data-bs-theme="dark"] [style*="background-color: #fff"],
+:root[data-bs-theme="dark"] [style*="background-color: #ffffff"],
+:root.theme-dark [style*="background-color: rgb(255, 255, 255)"],
+:root.theme-dark [style*="background-color: #fff"],
+:root.theme-dark [style*="background-color: #ffffff"] {
+  background-color: #111c2e !important;
+  border-color: #1e2d42 !important;
+  color: #e2e8f0 !important;
+}
+
+/* ==========================================================================
+   Theme Toggle Button Component
+   ========================================================================== */
+
+.clinika-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--bs-border-color, #e2e8f0);
+  background: transparent;
+  color: var(--bs-body-color, #334155);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 0;
+  position: relative;
+}
+
+.clinika-theme-toggle:hover {
+  background: var(--dash-gray-100, #f1f5f9);
+  color: #2563eb;
+  border-color: #2563eb;
+  transform: translateY(-1px);
+}
+
+:root[data-bs-theme="dark"] .clinika-theme-toggle,
+:root.theme-dark .clinika-theme-toggle {
+  border-color: #1e2d42;
+  color: #f1f5f9;
+}
+
+:root[data-bs-theme="dark"] .clinika-theme-toggle:hover,
+:root.theme-dark .clinika-theme-toggle:hover {
+  background: #152238;
+  color: #fbbf24;
+  border-color: #fbbf24;
+}
+
+.clinika-theme-selector {
+  width: 100%;
+  padding: 6px;
+}
+
+.clinika-theme-selector__label {
+  display: block;
+  margin: 0 4px 7px;
+  color: var(--bs-secondary-color, #64748b);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.clinika-theme-selector__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--bs-border-color, #e2e8f0);
+  border-radius: 12px;
+  background: var(--bs-tertiary-bg, #f8fafc);
+}
+
+.clinika-theme-option {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--bs-secondary-color, #64748b);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.clinika-theme-option:hover {
+  color: #2563eb;
+  background: var(--bs-body-bg, #ffffff);
+}
+
+.clinika-theme-option.is-active {
+  border-color: var(--bs-border-color, #bfdbfe);
+  background: var(--bs-body-bg, #ffffff);
+  color: #2563eb;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+.clinika-theme-option__check {
+  margin-left: 1px;
+}
+
+.account-theme-selector {
+  margin: 2px 0 8px;
+}
+
+.cl-pd-theme-menu-item {
+  padding: 2px 0 4px;
+}
+
+.cl-pd-appearance-card__description {
+  margin: -2px 0 10px;
+}
+
+.cl-pd-appearance-card__toggle {
+  max-width: 280px;
+  padding: 0;
+}
+
+/* Apply the dark palette to generic white surfaces used by public pages. */
+:root[data-bs-theme="dark"] .clinika-header,
+:root[data-bs-theme="dark"] .clinika-header .navbar-collapse,
+:root.theme-dark .clinika-header,
+:root.theme-dark .clinika-header .navbar-collapse {
+  background-color: #111c2e !important;
+  border-color: #1e2d42 !important;
+  color: #e2e8f0;
+}
+
+:root[data-bs-theme="dark"] .profile-avatar-name,
+:root[data-bs-theme="dark"] .navbar-toggler-icon,
+:root.theme-dark .profile-avatar-name,
+:root.theme-dark .navbar-toggler-icon {
+  color: #e2e8f0;
+}
+
+:root[data-bs-theme="dark"] .account-dropdown-header,
+:root.theme-dark .account-dropdown-header {
+  background: #0d1726;
+  border-color: #1e2d42;
+}
+
+:root[data-bs-theme="dark"] .account-dropdown-name,
+:root.theme-dark .account-dropdown-name {
+  color: #f1f5f9;
+}
+
+:root[data-bs-theme="dark"] .btn-clinika-secondary,
+:root.theme-dark .btn-clinika-secondary {
+  background: #111c2e;
+  border-color: #334155;
+  color: #e2e8f0 !important;
+}
+
+/* Public Home page */
+:root[data-bs-theme="dark"] .home-page,
+:root.theme-dark .home-page {
+  --home-ink: #f8fafc;
+  --home-muted: #94a3b8;
+  --home-soft-blue: rgba(37, 99, 235, 0.16);
+  background: #0b1320;
+  color: #e2e8f0;
+}
+
+:root[data-bs-theme="dark"] .home-hero,
+:root.theme-dark .home-hero {
+  background:
+    radial-gradient(ellipse at 86% 16%, rgba(37, 99, 235, 0.16), transparent 34%),
+    linear-gradient(135deg, #0b1320 0%, #111c2e 58%);
+}
+
+:root[data-bs-theme="dark"] .home-search-card,
+:root[data-bs-theme="dark"] .home-doctor-card,
+:root[data-bs-theme="dark"] .home-specialty-card,
+:root[data-bs-theme="dark"] .home-step-card,
+:root[data-bs-theme="dark"] .home-floating-card,
+:root.theme-dark .home-search-card,
+:root.theme-dark .home-doctor-card,
+:root.theme-dark .home-specialty-card,
+:root.theme-dark .home-step-card,
+:root.theme-dark .home-floating-card {
+  background: #111c2e;
+  border-color: #1e2d42;
+  color: #e2e8f0;
+}
+
+:root[data-bs-theme="dark"] .home-doctor-placeholder,
+:root.theme-dark .home-doctor-placeholder {
+  background: linear-gradient(135deg, #152238, #0f172a);
+  color: #94a3b8;
+}
+
+/* Doctor directory */
+:root[data-bs-theme="dark"] .doctors-page,
+:root.theme-dark .doctors-page {
+  --directory-ink: #f1f5f9;
+  --directory-muted: #94a3b8;
+  --directory-line: #1e2d42;
+  background: #0b1320;
+  color: #e2e8f0;
+}
+
+:root[data-bs-theme="dark"] .doctors-page .doctors-heading h2,
+:root.theme-dark .doctors-page .doctors-heading h2 {
+  color: #f8fafc;
+}
+
+:root[data-bs-theme="dark"] .doctors-page .doctors-search-box,
+:root[data-bs-theme="dark"] .doctors-page .trust-item,
+:root[data-bs-theme="dark"] .doctors-page .search-field,
+:root[data-bs-theme="dark"] .doctors-page .doctor-card,
+:root.theme-dark .doctors-page .doctors-search-box,
+:root.theme-dark .doctors-page .trust-item,
+:root.theme-dark .doctors-page .search-field,
+:root.theme-dark .doctors-page .doctor-card {
+  background: #111c2e;
+  border-color: #1e2d42;
+  color: #e2e8f0;
+}
+
+:root[data-bs-theme="dark"] .doctors-page .field-content label,
+:root[data-bs-theme="dark"] .doctors-page .field-content .form-control,
+:root[data-bs-theme="dark"] .doctors-page .field-content .form-select,
+:root.theme-dark .doctors-page .field-content label,
+:root.theme-dark .doctors-page .field-content .form-control,
+:root.theme-dark .doctors-page .field-content .form-select {
+  color: #e2e8f0;
+}
+
+:root[data-bs-theme="dark"] .clinika-theme-selector__options,
+:root.theme-dark .clinika-theme-selector__options {
+  background: #0d1726;
+  border-color: #1e2d42;
+}
+
+:root[data-bs-theme="dark"] .clinika-theme-option.is-active,
+:root.theme-dark .clinika-theme-option.is-active {
+  background: #152238;
+  border-color: #334155;
+  color: #93c5fd;
+}
+
+/* Bootstrap and shared utility surfaces */
+:root[data-bs-theme="dark"] .bg-white,
+:root[data-bs-theme="dark"] .table-light,
+:root.theme-dark .bg-white,
+:root.theme-dark .table-light {
+  background-color: #111c2e !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-bs-theme="dark"] .table,
+:root.theme-dark .table {
+  --bs-table-bg: #111c2e;
+  --bs-table-color: #e2e8f0;
+  --bs-table-border-color: #1e2d42;
+  --bs-table-striped-bg: #0f172a;
+  --bs-table-striped-color: #e2e8f0;
+  --bs-table-hover-bg: #152238;
+  --bs-table-hover-color: #f8fafc;
+  color: #e2e8f0;
+  border-color: #1e2d42;
+}
+
+
+/* Bootstrap utility classes that stay light in dark mode unless overridden */
+:root[data-bs-theme="dark"] .bg-light {
+  background-color: var(--cl-surface-low) !important;
+}
+:root[data-bs-theme="dark"] .bg-white {
+  background-color: var(--cl-surface-card) !important;
+}
+:root[data-bs-theme="dark"] .text-dark {
+  color: var(--cl-text) !important;
+}
+:root[data-bs-theme="dark"] .btn-light {
+  --bs-btn-bg: var(--cl-surface-high);
+  --bs-btn-color: var(--cl-text);
+  --bs-btn-border-color: var(--cl-border);
+  --bs-btn-hover-bg: #26384f;
+  --bs-btn-hover-color: var(--cl-text);
+  --bs-btn-hover-border-color: var(--cl-border);
+}
+:root[data-bs-theme="dark"] .border,
+:root[data-bs-theme="dark"] .border-top,
+:root[data-bs-theme="dark"] .border-bottom {
+  border-color: var(--cl-border) !important;
+}

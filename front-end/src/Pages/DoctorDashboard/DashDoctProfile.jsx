@@ -11,6 +11,7 @@ import { useDoctorData, errMsg, drName } from './DoctorDashboard';
 import { uploadAvatar } from '../../api/uploadsApi';
 import { updateMe } from '../../api/authApi';
 import { updateDoctor } from '../../api/doctorsApi';
+import AppearanceCard from '../../Components/profile/AppearanceCard';
 
 const MAX_AVATAR_MB = 3;
 
@@ -231,6 +232,7 @@ export default function DashDoctProfile() {
         onSaved={refresh}
       />
 
+      <AppearanceCard />
       <PasswordCard />
     </>
   );

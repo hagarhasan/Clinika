@@ -15,12 +15,11 @@ app.set('trust proxy', true);
 
 app.use(
   cors({
-    origin: true,
+    origin: settings.corsOriginsList,
     credentials: true,
-    exposedHeaders: ['X-Total-Count'],
+    exposedHeaders: ['X-Total-Count'], // عشان الفرونت يقرا العدد الكلي للـ pagination
   })
 );
-app.options('*', cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false }));
 
@@ -37,6 +36,8 @@ app.use('/medical-records', require('./routes/medicalRecords'));
 app.use('/prescriptions', require('./routes/prescriptions'));
 app.use('/notifications', require('./routes/notifications'));
 app.use('/reviews', require('./routes/reviews'));
+app.use('/billing', require('./routes/billing'));
+app.use('/payments', require('./routes/payments'));
 app.use('/admin', require('./routes/admin'));
 app.use('/uploads', require('./routes/uploads'));
 app.use('/internal', require('./routes/internal'));

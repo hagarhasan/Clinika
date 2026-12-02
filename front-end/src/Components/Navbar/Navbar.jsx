@@ -8,6 +8,7 @@ import { listDoctors } from "../../api/doctorsApi";
 import { useUnreadCount } from "../../hooks/useNotifications";
 import { formatName } from "../../utils/format";
 import { getLogoutDestination } from "../../utils/logoutNavigation";
+import ThemeToggle from "../ui/ThemeToggle";
 import "./Navbar.css";
 
 const DASHBOARD_CONFIG = {
@@ -391,6 +392,9 @@ const Navbar = () => {
 
             {/* Right Side Actions */}
             <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-3 pt-3 pt-lg-0">
+              {!isLoggedIn && (
+                <ThemeToggle className="align-self-center my-1 my-lg-0 me-lg-1" />
+              )}
               {!isLoggedIn ? (
                 /* زائر غير مسجل: يظهر زر Login و Register و Book Appointment */
                 <>
@@ -478,12 +482,14 @@ const Navbar = () => {
                           </div>
                         </div>
 
+                        <ThemeToggle variant="menu" className="account-theme-selector" />
+
                         {/* تنبيه الإشعارات الحقيقية داخل القائمة المنسدلة */}
                         {unreadCount > 0 && (
                           <Link
                             to={`/${currentRole}-dashboard/notifications`}
                             className="d-flex align-items-center justify-content-between p-2 mb-2 rounded text-decoration-none"
-                            style={{ backgroundColor: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c" }}
+                            style={{ backgroundColor: "var(--dash-danger-soft, #fef2f2)", border: "1px solid var(--dash-danger, #fecaca)", color: "var(--dash-danger, #b91c1c)" }}
                             onClick={closeMenu}
                           >
                             <span className="d-flex align-items-center gap-2" style={{ fontSize: "12px", fontWeight: "600" }}>
@@ -584,8 +590,8 @@ const Navbar = () => {
                   style={{
                     width: "56px",
                     height: "56px",
-                    backgroundColor: "#fee2e2",
-                    color: "#dc2626",
+                    backgroundColor: "var(--dash-danger-soft, #fee2e2)",
+                    color: "var(--dash-danger, #dc2626)",
                   }}
                 >
                   <svg

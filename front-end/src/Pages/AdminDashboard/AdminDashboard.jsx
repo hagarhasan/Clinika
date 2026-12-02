@@ -36,6 +36,7 @@ const PAGE_TITLES = [
   ['messages', 'Contact Messages'],
   ['catalog', 'Specialties & Clinics'],
   ['reports', 'Reports'],
+  ['billing', 'Billing & Subscriptions'],
   ['team', 'Admin Team'],
   ['notifications', 'Notifications'],
 ];
@@ -57,6 +58,7 @@ function AdminShell() {
     import('./ContactMessages');
     import('./CatalogManage');
     import('./Reports');
+    import('./AdminBilling');
     import('./AdminTeam');
     import('./AdminProfile');
     import('../Shared/NotificationsPage');

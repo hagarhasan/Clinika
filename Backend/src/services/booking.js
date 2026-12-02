@@ -6,9 +6,10 @@ const { query, scalar, one, exec, isUniqueViolation, insert } = require('../db')
 const { notify, logActivity } = require('./notifications');
 const { findSlot } = require('./slots');
 const { nowLocal, normMinute, hhmm, pad } = require('../utils/time');
+const { commissionFor } = require('./billingMath');
 
 async function createBooking(c, { patient, doctor, appointmentDate, startTime, reason, consultationType, actor, status = null, clinicId = null }) {
-  if (!doctor.is_active) throw new HttpError(400, 'This doctor is not available for booking');
+  if (!doctor.is_active || doctor.billing_active === false) throw new HttpError(400, 'This doctor is not available for booking');
   if (consultationType === 'online' && !doctor.offers_online) {
     throw new HttpError(400, 'This doctor does not offer online consultations');
   }
@@ -33,6 +34,9 @@ async function createBooking(c, { patient, doctor, appointmentDate, startTime, r
   );
   if (clash) throw new HttpError(409, 'The patient already has an appointment at this time');
 
+  const rate = doctor.billing_plan === 'commission' ? Number(doctor.commission_rate || 0) : 0;
+  const commission = { rate, ...commissionFor(doctor.consultation_fee, rate) };
+
   const finalStatus = status || (settings.AUTO_CONFIRM_APPOINTMENTS ? 'confirmed' : 'pending');
   let appt;
   try {
@@ -49,6 +53,10 @@ async function createBooking(c, { patient, doctor, appointmentDate, startTime, r
         reminder_sent: false,
         consultation_type: consultationType,
         fee_at_booking: doctor.consultation_fee,
+        // لقطة العمولة وقت الحجز: بتفضل ثابتة حتى لو الدكتور غيّر خطته بعد كده. الخصم الفعلي بيتسجل لما الكشف يتم.
+        commission_rate: commission.rate,
+        platform_fee: commission.platform_fee,
+        doctor_net: commission.doctor_net,
         clinic_id: slot.clinic_id,
         created_at: new Date(),
         updated_at: new Date(),

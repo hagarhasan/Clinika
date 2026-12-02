@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useQueryClient } from '@tanstack/react-query';
 import adminApi, { getErrorMessage } from '../../api/adminApi';
-import { formatDate, formatTime } from '../../utils/format';
+import { formatDate, formatName, formatTime } from '../../utils/format';
 import { useAdminStats } from '../../hooks/useAdmin';
 import { Avatar, Banner, formatShortDate, Modal, Pager, showingRange, useDebounced } from './adminUi';
 import { adminAllListQueryOptions, useAdminRequest } from './adminQueries';
@@ -403,7 +403,7 @@ export default function AdminManage() {
                         </div>
                       </td>
                       <td>
-                        <span className="cl-ad-cell-title">Dr. {appt.doctor.full_name}</span>
+                        <span className="cl-ad-cell-title">Dr. {formatName(appt.doctor.full_name)}</span>
                         <span className="cl-ad-cell-sub">{appt.doctor.specialty_name || ''}</span>
                       </td>
                       <td>
@@ -472,7 +472,7 @@ export default function AdminManage() {
       )}
 
       {modal?.type === 'cancel' && (
-        <Modal title="Cancel appointment?" subtitle={`${modal.appt.patient.full_name} with Dr. ${modal.appt.doctor.full_name} on ${formatDate(modal.appt.appointment_date)} at ${formatTime(modal.appt.start_time)}. The patient is notified.`} onClose={closeModal}>
+        <Modal title="Cancel appointment?" subtitle={`${modal.appt.patient.full_name} with Dr. ${formatName(modal.appt.doctor.full_name)} on ${formatDate(modal.appt.appointment_date)} at ${formatTime(modal.appt.start_time)}. The patient is notified.`} onClose={closeModal}>
           <div className="cl-pd-field">
             <label htmlFor="ad-cancel">Reason (optional)</label>
             <textarea id="ad-cancel" rows={2} maxLength={500} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
@@ -516,7 +516,7 @@ export default function AdminManage() {
               <label htmlFor="bk-doctor">Doctor</label>
               <select id="bk-doctor" required value={booking.doctor_id} onChange={(e) => setBooking({ ...booking, doctor_id: e.target.value, slot: null })}>
                 <option value="">Select a doctor…</option>
-                {options.doctors.map((d) => <option key={d.id} value={d.id}>Dr. {d.full_name}{d.specialty?.name ? ` (${d.specialty.name})` : ''}</option>)}
+                {options.doctors.map((d) => <option key={d.id} value={d.id}>Dr. {formatName(d.full_name)}{d.specialty?.name ? ` (${d.specialty.name})` : ''}</option>)}
               </select>
             </div>
             <div className="cl-pd-field">

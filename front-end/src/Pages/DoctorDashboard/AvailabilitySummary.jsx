@@ -7,8 +7,9 @@ export default function AvailabilitySummary({ activeClinic, stats, duration }) {
   const name = drName(user?.full_name || [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Doctor');
   const specialty = profile?.specialty?.name || 'General Practice';
   const avatar = profile?.avatar_url || user?.avatar_url || '';
-  const rating = profile?.rating ?? profile?.average_rating ?? '4.92';
-  const reviewsCount = profile?.reviews_count ?? profile?.total_reviews ?? 1280;
+  // Real rating from the reviews table (null until the first review).
+  const reviewsCount = Number(profile?.reviews_count) || 0;
+  const rating = reviewsCount > 0 && profile?.rating_avg != null ? Number(profile.rating_avg).toFixed(1) : null;
   const maxSlots = Math.max(1, ...(stats?.perDay || []).map((d) => d.slots || 0));
 
   return (
@@ -36,9 +37,15 @@ export default function AvailabilitySummary({ activeClinic, stats, duration }) {
             <div style={{ fontWeight: 700, fontSize: 16, color: C.text }}>{name}</div>
             <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{specialty}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, marginTop: 4 }}>
-              <i className="fa-solid fa-star" style={{ color: '#f59e0b', fontSize: 11 }} />
-              <strong style={{ color: C.text }}>{rating}</strong>
-              <span style={{ color: C.muted }}>({Number(reviewsCount).toLocaleString()} reviews)</span>
+              {rating ? (
+                <>
+                  <i className="fa-solid fa-star" style={{ color: '#f59e0b', fontSize: 11 }} />
+                  <strong style={{ color: C.text }}>{rating}</strong>
+                  <span style={{ color: C.muted }}>({reviewsCount.toLocaleString()} {reviewsCount === 1 ? 'review' : 'reviews'})</span>
+                </>
+              ) : (
+                <span style={{ color: C.muted }}>No ratings yet</span>
+              )}
             </div>
           </div>
         </div>

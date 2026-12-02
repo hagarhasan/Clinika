@@ -214,7 +214,7 @@ export default function BookAppointment() {
         appointment_date: selectedDate,
         start_time: selectedTime,
         reason: "General consultation",
-        consultation_type: modality === "in-person" ? "in_person" : "video",
+        consultation_type: modality === "in-person" ? "in_person" : "online",
         clinic_id: Number(clinicId),
       });
 
@@ -225,8 +225,11 @@ export default function BookAppointment() {
         message: "Your appointment was booked successfully.",
       });
     } catch (err) {
+      const msg = err?.message || "";
       setError(
-        err?.message || "Unable to book appointment. Please try again."
+        /not available for booking/i.test(msg)
+          ? "This doctor is not taking online bookings right now. Please choose another doctor or try again later."
+          : msg || "Unable to book appointment. Please try again."
       );
     } finally {
       setLoading(false);

@@ -11,7 +11,12 @@ export default function RequireRole({ allowedRoles, children, role }) {
   const roles = allowedRoles || (role ? [role] : []);
   const { token, role: authRole, loading } = useAuth();
 
-  if (!token) return <Navigate to="/login" replace />;
+  if (!token) {
+    if (roles.length === 1 && roles[0] === 'admin') {
+      return <Navigate to="/admin-login" replace />;
+    }
+    return <Navigate to="/login" replace />;
+  }
   if (loading) {
     return (
       <div className="cl-pd-gate" role="status" aria-live="polite">

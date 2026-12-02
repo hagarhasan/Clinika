@@ -304,3 +304,51 @@ This project is currently maintained as a private project.
 
 **Clinika Backend**  
 *Secure. Scalable. Reliable Healthcare Infrastructure.*
+
+## الدفع والاشتراكات (Paymob)
+
+الدكتور بيختار عند التسجيل واحدة من 3 خطط (`billing_plan`):
+
+| الخطة | بتتدفع إزاي | الأثر |
+|---|---|---|
+| `weekly` | اشتراك أسبوعي (7 أيام) من بوابة الدفع | من غير نسبة على الحجوزات |
+| `monthly` | اشتراك شهري (30 يوم) من بوابة الدفع | من غير نسبة على الحجوزات |
+| `commission` | مفيش دفع مقدم | **20%** من سعر كل كشف بيتم |
+
+- **الاشتراك:** الدكتور على اشتراك منتهي (أو مدفعش) **مبيظهرش في البحث ومينفعش يتحجز عنده** لحد ما يجدد. التجديد بيتحسب من نهاية الاشتراك الحالي.
+- **النسبة:** وقت الحجز بتتسجل في الموعد `commission_rate` و`platform_fee` و`doctor_net` (الدكتور والأدمن بس بيشوفوهم، المريض لأ). لما الكشف يتم (`completed`) بتتسجل العمولة **مستحقة (due)** في دفتر الدكتور، والدكتور بيسددها من بوابة الدفع (`POST /billing/dues/checkout`) أو الأدمن بيسويها يدويًا.
+  > الكشف بيتدفع في العيادة (كاش)، فالمنصة مبتستلمش الفلوس. عشان كده العمولة بتتسجل **كمستحقات على الدكتور** مش بتتخصم أوتوماتيك من فلوس المريض.
+- **التأكد إن الدفع حصل:** الحالة بتتحدد من كولباك Paymob **الموقّع بـ HMAC (SHA-512)** بس (`POST /payments/paymob/webhook`)، ومع التحقق إن المبلغ والعملة مطابقين، ومبيتطبقش مرتين لو الكولباك اتكرر. الرجوع للموقع بعد الدفع (redirect) **لا يُعتمد عليه**.
+
+### تجهيز Paymob
+1. سجّلي حساب على Paymob (مصر) واشتغلي على بيئة **الاختبار (Test)** الأول.
+2. من لوحة التحكم هاتي: **Secret key** و**Public key** و**HMAC secret** (Settings ← Account Info) و**Integration ID** بتاع الكارت (Developers ← Payment Integrations).
+3. ضيفيهم في `.env` وفي Vercel: `PAYMOB_SECRET_KEY` و`PAYMOB_PUBLIC_KEY` و`PAYMOB_HMAC_SECRET` و`PAYMOB_INTEGRATION_IDS`، و`BACKEND_PUBLIC_URL` و`PAYMENT_RETURN_URL`.
+4. بيانات كروت الاختبار من توثيق Paymob: developers.paymob.com ← Test Credentials.
+5. **الدفع الحقيقي** محتاج تفعيل الحساب (Live) من Paymob ومستندات الشركة. لمشروع التخرج بيئة الاختبار كافية.
+
+### بدون حساب Paymob (للديمو)
+`PAYMENT_PROVIDER=mock` بيشغّل صفحة دفع تجريبية على الباك نفسه (`/payments/mock/checkout/...`) بتمر بنفس مسار التأكيد والتفعيل. **متستخدمهاش على موقع حقيقي** لأنها بتخلي أي حد "يدفع" ببلاش.
+
+### اختبار الدورة كلها
+```bash
+npm run db:migrate        # الأعمدة والجداول الجديدة (لازم قبل النشر)
+# في .env:  PAYMENT_PROVIDER=mock
+npm run dev
+npm run smoke:billing     # تيرمنال تاني
+```
+
+| Endpoint | مين | وظيفته |
+|---|---|---|
+| `GET /billing/plans` | عام | الخطط والأسعار والنسبة |
+| `POST /auth/register/doctor` + `billing_plan` | عام | بيرجّع `billing.checkout_url` لو اشتراك |
+| `GET /billing/me` | دكتور | الخطة، الاشتراك، المستحقات، آخر المدفوعات |
+| `POST /billing/subscription/checkout` | دكتور | دفع/تجديد اشتراك |
+| `PUT /billing/plan` | دكتور | التحويل لخطة النسبة |
+| `POST /billing/dues/checkout` | دكتور | سداد العمولات المستحقة |
+| `GET /billing/ledger` `/earnings` `/payments` | دكتور | دفتر العمولات، الأرباح، المدفوعات |
+| `GET /payments/status/{reference}` | عام | حالة عملية دفع (الفرونت بيسأل بعد الرجوع) |
+| `POST /payments/paymob/webhook` | Paymob | تأكيد الدفع (موقّع) |
+| `GET /admin/billing/overview` `/payments` `/ledger` | أدمن | ملخص مالي وسجلات |
+| `PATCH /admin/billing/ledger/{id}/settle` | أدمن | تسوية عمولة يدويًا |
+| `POST /admin/doctors/{id}/subscription` | أدمن | منح اشتراك يدويًا (تحويل بنكي مثلًا) |

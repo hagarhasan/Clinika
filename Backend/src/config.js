@@ -13,6 +13,12 @@ const int = (k, d) => {
   const n = parseInt(v, 10);
   return Number.isNaN(n) ? d : n;
 };
+const float = (k, d) => {
+  const v = env[k];
+  if (v === undefined || v.trim() === '') return d;
+  const n = parseFloat(v);
+  return Number.isNaN(n) ? d : n;
+};
 const bool = (k, d) => {
   const v = env[k];
   if (v === undefined || v.trim() === '') return d;
@@ -58,6 +64,21 @@ const settings = {
   NEXT_AVAILABLE_HORIZON_DAYS: int('NEXT_AVAILABLE_HORIZON_DAYS', 21),
   ONLINE_MEETING_BASE_URL: str('ONLINE_MEETING_BASE_URL', 'https://meet.jit.si'),
 
+  // ---- الدفع والاشتراكات ----
+  // paymob = بوابة Paymob الحقيقية | mock = بوابة تجريبية محلية للديمو (متستخدمهاش في إنتاج حقيقي!)
+  PAYMENT_PROVIDER: str('PAYMENT_PROVIDER', 'paymob'),
+  PAYMENT_CURRENCY: str('PAYMENT_CURRENCY', 'EGP'),
+  PAYMOB_BASE_URL: str('PAYMOB_BASE_URL', 'https://accept.paymob.com'),
+  PAYMOB_SECRET_KEY: str('PAYMOB_SECRET_KEY', ''),
+  PAYMOB_PUBLIC_KEY: str('PAYMOB_PUBLIC_KEY', ''),
+  PAYMOB_HMAC_SECRET: str('PAYMOB_HMAC_SECRET', ''),
+  PAYMOB_INTEGRATION_IDS: str('PAYMOB_INTEGRATION_IDS', ''), // أرقام الـ integrations (card/wallet) مفصولة بفاصلة
+  BACKEND_PUBLIC_URL: str('BACKEND_PUBLIC_URL', ''), // https://clinika-backend.vercel.app (لو فاضي بنستنتجه من الطلب)
+  PAYMENT_RETURN_URL: str('PAYMENT_RETURN_URL', ''), // صفحة الفرونت اللي المستخدم بيرجعلها بعد الدفع
+  PLATFORM_COMMISSION_PERCENT: float('PLATFORM_COMMISSION_PERCENT', 20),
+  SUBSCRIPTION_WEEKLY_PRICE: float('SUBSCRIPTION_WEEKLY_PRICE', 150), // EGP
+  SUBSCRIPTION_MONTHLY_PRICE: float('SUBSCRIPTION_MONTHLY_PRICE', 500), // EGP
+
   ADMIN_EMAIL: str('ADMIN_EMAIL', 'admin@clinika.com'),
   ADMIN_PASSWORD: str('ADMIN_PASSWORD', 'Admin@12345'),
 };
@@ -73,6 +94,19 @@ Object.defineProperties(settings, {
       if (settings.FRONTEND_URL) return settings.FRONTEND_URL.replace(/\/+$/, '');
       const o = settings.corsOriginsList;
       return o.length ? o[0].replace(/\/+$/, '') : 'http://localhost:5173';
+    },
+  },
+  paymobIntegrationIds: {
+    get() {
+      return settings.PAYMOB_INTEGRATION_IDS.split(',')
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .map((x) => (/^\d+$/.test(x) ? Number(x) : x));
+    },
+  },
+  paymobConfigured: {
+    get() {
+      return Boolean(settings.PAYMOB_SECRET_KEY && settings.PAYMOB_PUBLIC_KEY && settings.paymobIntegrationIds.length);
     },
   },
   cloudinaryEnabled: {
