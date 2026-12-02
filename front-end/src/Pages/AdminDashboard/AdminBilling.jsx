@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import adminApi, { getErrorMessage } from '../../api/adminApi';
+import { getErrorMessage } from '../../api/adminApi';
 import { getAdminBillingOverview, settleLedgerEntry } from '../../api/billingApi';
 import { Banner, Modal, Pager, showingRange } from './adminUi';
 import useServerList from './useServerList';
