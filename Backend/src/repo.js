@@ -175,6 +175,8 @@ function doctorOut(d, ratings = {}, nextSlot = null, clinics = null, withBilling
     bio: d.bio,
     years_of_experience: d.years_of_experience,
     consultation_fee: d.consultation_fee,
+    // نسبة رسوم المنصة اللي بتتضاف على سعر الكشف للمريض: 0 لو الدكتور مشترك
+    platform_fee_percent: d.billing_plan === 'commission' || !d.billing_plan ? Number(d.commission_rate ?? 0) : 0,
     license_number: d.license_number,
     slot_duration_minutes: d.slot_duration_minutes,
     is_active: d.is_active,
@@ -320,6 +322,8 @@ async function appointmentsOut(rows, c, role) {
     consultation_type: r.consultation_type || 'in_person',
     reference_number: r.reference_number ?? null,
     fee_at_booking: r.fee_at_booking === null || r.fee_at_booking === undefined ? null : Number(r.fee_at_booking),
+    service_fee: num(r.platform_fee),
+    total_amount: r.fee_at_booking === null || r.fee_at_booking === undefined ? null : Number(r.fee_at_booking) + Number(r.platform_fee || 0),
     // رابط الاجتماع مبيظهرش قبل الدفع
     meeting_link: r.status === 'awaiting_payment' ? null : r.meeting_link ?? null,
     payment_status: r.payment_status || 'not_required',

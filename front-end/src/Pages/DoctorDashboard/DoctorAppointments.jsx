@@ -268,7 +268,7 @@ export default function DoctorAppointments() {
             <dd className="col-8">{selected.appointment_date ? dayText(selected.appointment_date) : '-'}{selected.start_time ? ` • ${to12(hhmm(selected.start_time))}` : ''}</dd>
             <dt className="col-4">Type</dt><dd className="col-8">{selected.consultation_type === 'online' ? 'Online' : `In-person${selected.clinic?.name ? ` (${selected.clinic.name})` : ''}`}</dd>
             {selected.fee_at_booking != null && (<><dt className="col-4">Fee</dt><dd className="col-8">{selected.fee_at_booking} EGP</dd></>)}
-            {selected.fee_at_booking != null && Number(selected.commission_rate) > 0 && (<><dt className="col-4">Commission</dt><dd className="col-8">{selected.commission_rate}% · {selected.platform_fee} EGP</dd><dt className="col-4">You keep</dt><dd className="col-8">{selected.doctor_net} EGP</dd></>)}
+            {selected.fee_at_booking != null && Number(selected.commission_rate) > 0 && (<><dt className="col-4">Platform fee</dt><dd className="col-8">{selected.commission_rate}% · {selected.platform_fee} EGP (added to the patient's bill)</dd><dt className="col-4">You keep</dt><dd className="col-8">{selected.doctor_net} EGP</dd></>)}
             {selected.reference_number && (<><dt className="col-4">Reference</dt><dd className="col-8">{selected.reference_number}</dd></>)}
             {selected.reason && (<><dt className="col-4">Reason</dt><dd className="col-8">{selected.reason}</dd></>)}
             {selected.cancellation_reason && (<><dt className="col-4">Cancelled</dt><dd className="col-8">{selected.cancellation_reason}{selected.cancelled_by ? ` (by ${selected.cancelled_by})` : ''}</dd></>)}

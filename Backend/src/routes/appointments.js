@@ -69,7 +69,7 @@ router.post('/', currentPatient, ah(async (req, res) => {
     `Doctor: Dr. ${doctor.full_name}`,
     `When: ${label(row)} (${kind})`,
     ...(clinic ? [`Clinic: ${clinic.name}${clinic.address ? ` - ${clinic.address}` : ''}`] : []),
-    `Fee: ${Number(row.fee_at_booking).toFixed(2)} EGP - pay at the clinic`,
+    `Total: ${(Number(row.fee_at_booking) + Number(row.platform_fee || 0)).toFixed(2)} EGP (fee ${Number(row.fee_at_booking).toFixed(2)} + service fee ${Number(row.platform_fee || 0).toFixed(2)}) - pay at the clinic`,
   ];
   if (row.meeting_link) lines.push(`Meeting link: ${row.meeting_link}`);
   await sendAppointmentEmail(req.patient.email, req.patient.first_name, 'Your Clinika appointment', lines, {
@@ -77,7 +77,7 @@ router.post('/', currentPatient, ah(async (req, res) => {
     DOCTOR: `Dr. ${doctor.full_name}`,
     WHEN: `${label(row)} (${kind})`,
     CLINIC: clinic ? clinic.name : '',
-    FEE: `${Number(row.fee_at_booking).toFixed(2)} EGP`,
+    FEE: `${(Number(row.fee_at_booking) + Number(row.platform_fee || 0)).toFixed(2)} EGP`,
     MEETING_LINK: row.meeting_link || '',
   });
   res.status(201).json(await repo.appointmentOut(row, undefined, 'patient'));

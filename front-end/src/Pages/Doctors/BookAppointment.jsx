@@ -86,6 +86,10 @@ export default function BookAppointment() {
       : doctor?.location || "Location unavailable";
 
   const doctorPrice = doctor?.fee ?? doctor?.consultation_fee ?? doctor?.consultationFee ?? 0;
+  // رسوم المنصة بتتضاف فوق سعر الكشف: 0 لو الدكتور مشترك، ونسبة (20%) لو على نظام العمولة
+  const feePercent = Number(doctor?.platform_fee_percent ?? 0);
+  const platformFee = Math.round(Number(doctorPrice) * feePercent) / 100;
+  const totalDue = Number(doctorPrice) + platformFee;
   const doctorImage = doctor?.image || doctor?.photo_url || "";
   const offersOnline = doctor?.offers_online !== false;
 
@@ -588,9 +592,9 @@ export default function BookAppointment() {
               </div>
 
               <div className="summary-row">
-                <span>Clinika Platform Fee</span>
-                <strong className="summary-green">
-                  0 EGP (Waived)
+                <span>Clinika Service Fee{feePercent > 0 ? ` (${feePercent}%)` : ""}</span>
+                <strong className={platformFee > 0 ? "" : "summary-green"}>
+                  {platformFee > 0 ? `${platformFee} EGP` : "0 EGP"}
                 </strong>
               </div>
 
@@ -609,7 +613,7 @@ export default function BookAppointment() {
                 </div>
 
                 <strong>
-                  {doctorPrice}
+                  {totalDue}
                   <small> EGP</small>
                 </strong>
 
@@ -622,7 +626,7 @@ export default function BookAppointment() {
   onClick={handleConfirm}
   disabled={!doctor || loading || authLoading || redirecting}
 >
-  {authLoading ? "Checking account..." : redirecting ? "Redirecting to payment..." : loading ? "Booking..." : isOnline ? `Pay ${doctorPrice} EGP & Book` : "Confirm Appointment"}
+  {authLoading ? "Checking account..." : redirecting ? "Redirecting to payment..." : loading ? "Booking..." : isOnline ? `Pay ${totalDue} EGP & Book` : "Confirm Appointment"}
   <ArrowRight size={16} />
 </button>
 {showAccessNotice && <BookingAccessNotice />}
