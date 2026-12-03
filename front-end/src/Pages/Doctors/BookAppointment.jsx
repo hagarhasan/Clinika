@@ -174,8 +174,12 @@ export default function BookAppointment() {
     : clinicSource?.clinic && typeof clinicSource.clinic === "object"
       ? [clinicSource.clinic]
       : [];
+  const matchedSlot =
+    selectedSlot ||
+    availableSlots.find((s) => s.start_time === selectedTime) ||
+    null;
   const activeClinic =
-    clinicList.find((c) => String(c.id) === String(selectedSlot?.clinic_id)) || clinicList[0] || null;
+    clinicList.find((c) => String(c.id) === String(matchedSlot?.clinic_id)) || clinicList[0] || null;
   const roomText = clinicSource?.room ? (/^room/i.test(clinicSource.room) ? clinicSource.room : `Room ${clinicSource.room}`) : "";
   const clinicText = activeClinic
     ? [roomText, activeClinic.name, activeClinic.address || activeClinic.city].filter(Boolean).join(", ")
@@ -233,27 +237,26 @@ export default function BookAppointment() {
     }
 
     const clinicId =
-      selectedSlot?.clinic_id ||
+      matchedSlot?.clinic_id ||
+      activeClinic?.id ||
       doctor.clinicId ||
       doctor.clinic_id ||
-      (typeof doctor.clinic === "object" ? doctor.clinic?.id : null);
-
-    if (!clinicId) {
-      setError("Clinic information is missing.");
-      return;
-    }
+      (typeof doctor.clinic === "object" ? doctor.clinic?.id : null) ||
+      doctorQuery.data?.clinic_id ||
+      (typeof doctorQuery.data?.clinic === "object" ? doctorQuery.data.clinic?.id : null);
 
     setLoading(true);
 
     try {
-      const booked = await createAppointment.mutateAsync({
+      const payload = {
         doctor_id: Number(doctor.id || id),
         appointment_date: selectedDate,
         start_time: selectedTime,
         reason: "General consultation",
         consultation_type: modality === "in-person" ? "in_person" : "online",
-        clinic_id: Number(clinicId),
-      });
+      };
+      if (clinicId) payload.clinic_id = Number(clinicId);
+      const booked = await createAppointment.mutateAsync(payload);
 
       // Paid visits are held briefly while the patient completes online checkout.
       if (booked?.payment?.checkout_url) {

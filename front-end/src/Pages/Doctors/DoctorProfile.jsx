@@ -280,7 +280,9 @@ export default function DoctorProfile() {
       clinic: doctorData.clinic,
       clinicId:
         selectedSlot?.clinic_id ||
+        doctor.clinicId ||
         doctor.clinic_id ||
+        doctor.next_available?.clinic_id ||
         (typeof doctor.clinic === "object" ? doctor.clinic?.id : null),
       appointmentDate: selectedDate,
       startTime: selectedTime || doctor.next_available?.start_time || "",
