@@ -26,7 +26,6 @@ const ADMIN_LISTS = [
   ['/appointments', { limit: 8, offset: 0 }],
   ['/admin/contact-messages', { limit: 10, offset: 0 }],
   ['/admin/users', { role: 'admin', limit: 10, offset: 0 }],
-  ['/admin/audit-logs', { limit: 20, offset: 0 }],
 ];
 
 const PAGE_TITLES = [
@@ -92,6 +91,7 @@ function AdminShell() {
       prefetchAdminRequest(queryClient, '/admin/patients/counts'),
       prefetchAdminRequest(queryClient, '/specialties'),
       prefetchAdminRequest(queryClient, '/admin/reports/appointments'),
+      prefetchAdminAllList(queryClient, '/admin/audit-logs', { limit: 100 }),
       prefetchAdminAllList(queryClient, '/clinics', { limit: 100 }),
       prefetchAdminAllList(queryClient, '/admin/patients', { limit: 100 }),
       prefetchAdminAllList(queryClient, '/admin/doctors', { status: 'active', limit: 100 }),

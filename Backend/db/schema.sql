@@ -136,7 +136,10 @@ CREATE TABLE IF NOT EXISTS appointments (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   commission_rate NUMERIC(5, 2),
   platform_fee NUMERIC(10, 2),
-  doctor_net NUMERIC(10, 2)
+  doctor_net NUMERIC(10, 2),
+  -- الحجز الأونلاين لازم يتدفع: not_required | awaiting | paid | failed | expired | refund_due
+  payment_status VARCHAR(20) NOT NULL DEFAULT 'not_required',
+  payment_expires_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS ix_appointments_patient_id ON appointments (patient_id);
 CREATE INDEX IF NOT EXISTS ix_appointments_doctor_id ON appointments (doctor_id);
@@ -272,6 +275,7 @@ CREATE TABLE IF NOT EXISTS payments (
   provider_transaction_id VARCHAR(40),
   checkout_url TEXT,
   meta TEXT,
+  appointment_id INTEGER REFERENCES appointments (id) ON DELETE SET NULL,
   raw_callback TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   paid_at TIMESTAMPTZ,

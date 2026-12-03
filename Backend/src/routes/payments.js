@@ -8,6 +8,7 @@ const { ah } = require('../middleware/auth');
 const { parseBody } = require('../utils/validate');
 const S = require('../schemas');
 const { verifyHmac, evaluateCallback } = require('../services/paymobCore');
+const { expireUnpaidAppointments } = require('../services/holds');
 const { REF_RE, returnUrlFor, findPaymentForCallback, applyPaymentResult } = require('../services/payments');
 
 const router = express.Router();
@@ -47,6 +48,7 @@ router.get('/return', ah(async (req, res) => {
 // الفرونت بيسأل هنا بعد الرجوع لحد ما الحالة تبقى paid أو failed (المرجع unguessable فمفيش داعي لتسجيل دخول)
 router.get('/status/:reference', ah(async (req, res) => {
   if (!REF_RE.test(req.params.reference)) throw new HttpError(404, 'Payment not found');
+  await expireUnpaidAppointments();
   const p = await one('SELECT reference, purpose, plan, amount_cents, currency, status, paid_at FROM payments WHERE reference = $1', [req.params.reference]);
   if (!p) throw new HttpError(404, 'Payment not found');
   res.json({ reference: p.reference, purpose: p.purpose, plan: p.plan, amount: p.amount_cents / 100, currency: p.currency, status: p.status, paid_at: p.paid_at });
@@ -60,7 +62,7 @@ router.get('/mock/checkout/:reference', mockOnly, ah(async (req, res) => {
   if (!REF_RE.test(req.params.reference)) throw new HttpError(404, 'Payment not found');
   const p = await one('SELECT reference, purpose, plan, amount_cents, currency, status FROM payments WHERE reference = $1', [req.params.reference]);
   if (!p) throw new HttpError(404, 'Payment not found');
-  const what = p.purpose === 'subscription' ? `${p.plan} subscription` : 'commission dues';
+  const what = p.purpose === 'subscription' ? `${p.plan} subscription` : p.purpose === 'appointment' ? 'online consultation' : 'commission dues';
   res.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clinika test payment</title>
 <style>body{font-family:system-ui,sans-serif;max-width:420px;margin:60px auto;padding:0 16px;color:#1f2937}

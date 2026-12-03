@@ -8,6 +8,7 @@ import useServerList from './useServerList';
 import PlanBadge from '../../Components/billing/PlanBadge';
 import GrantSubscriptionForm from '../../Components/billing/GrantSubscriptionForm';
 import { planLabel } from '../../utils/billing';
+import { formatName } from '../../utils/format';
 
 // Directory page size. The design needs at least 5 doctors visible at once.
 const PAGE_SIZE = 8;
@@ -125,13 +126,13 @@ export default function ManageDoctors() {
           action,
           ...(action === 'reject' && rejectReason.trim() && { reason: rejectReason.trim() }),
         }),
-      action === 'approve' ? `Dr. ${doctor.full_name} was approved.` : `Dr. ${doctor.full_name} was rejected.`
+      action === 'approve' ? `Dr. ${formatName(doctor.full_name)} was approved.` : `Dr. ${formatName(doctor.full_name)} was rejected.`
     );
 
   const handleActive = (doctor, isActive) =>
     run(
       () => adminApi.patch(`/admin/users/${doctor.user_id}/status`, { is_active: isActive }),
-      `Dr. ${doctor.full_name} is now ${isActive ? 'active' : 'inactive'}.`
+      `Dr. ${formatName(doctor.full_name)} is now ${isActive ? 'active' : 'inactive'}.`
     );
 
   const handleVerify = (doctor) =>
@@ -164,13 +165,13 @@ export default function ManageDoctors() {
           consultation_fee: Number(editForm.consultation_fee || 0),
           bio: editForm.bio.trim() || null,
         }),
-      `Dr. ${modal.doctor.full_name} was updated.`
+      `Dr. ${formatName(modal.doctor.full_name)} was updated.`
     );
   };
 
   // Backend DELETE deactivates the doctor and the account (nothing is erased).
   const handleRemove = (doctor) =>
-    run(() => adminApi.delete(`/doctors/${doctor.id}`), `Dr. ${doctor.full_name} was removed from the directory (account deactivated).`);
+    run(() => adminApi.delete(`/doctors/${doctor.id}`), `Dr. ${formatName(doctor.full_name)} was removed from the directory (account deactivated).`);
 
   async function handleExport() {
     try {
@@ -312,7 +313,7 @@ export default function ManageDoctors() {
                       <Avatar name={doctor.full_name} src={doctor.photo_url} />
                       <div>
                         <strong>
-                          Dr. {doctor.full_name}
+                          Dr. {formatName(doctor.full_name)}
                           {doctor.is_verified && (
                             <span className="material-symbols-outlined cl-ad-verified" title="Verified" aria-label="Verified">verified</span>
                           )}
@@ -346,7 +347,7 @@ export default function ManageDoctors() {
                         <button type="button" className="cl-ad-link-btn cl-ad-link-btn--green" onClick={() => setModal({ type: 'manage', doctor })}>Reactivate</button>
                       )}
                       {doctor.status === 'active' && (
-                        <button type="button" className="cl-ad-icon-btn" aria-label={`Manage Dr. ${doctor.full_name}`} onClick={() => setModal({ type: 'manage', doctor })}>
+                        <button type="button" className="cl-ad-icon-btn" aria-label={`Manage Dr. ${formatName(doctor.full_name)}`} onClick={() => setModal({ type: 'manage', doctor })}>
                           <span className="material-symbols-outlined" aria-hidden="true">edit</span>
                         </button>
                       )}
@@ -495,7 +496,7 @@ export default function ManageDoctors() {
       )}
 
       {modal?.type === 'review' && (
-        <Modal title={`Review Dr. ${modal.doctor.full_name}`} subtitle="Approving lets the doctor sign in. They are notified by email either way." onClose={closeModal}>
+        <Modal title={`Review Dr. ${formatName(modal.doctor.full_name)}`} subtitle="Approving lets the doctor sign in. They are notified by email either way." onClose={closeModal}>
           <dl className="cl-ad-detail">
             <div><dt>Specialty</dt><dd>{modal.doctor.specialty?.name || '—'}</dd></div>
             <div><dt>License</dt><dd>{modal.doctor.license_number || '—'}</dd></div>
@@ -522,7 +523,7 @@ export default function ManageDoctors() {
       )}
 
       {modal?.type === 'edit' && (
-        <Modal title={`Edit Dr. ${modal.doctor.full_name}`} onClose={closeModal}>
+        <Modal title={`Edit Dr. ${formatName(modal.doctor.full_name)}`} onClose={closeModal}>
           <form className="cl-pd-form" onSubmit={handleEdit}>
             <div className="cl-pd-field">
               <label htmlFor="ed-spec">Specialty</label>
@@ -552,7 +553,7 @@ export default function ManageDoctors() {
       )}
 
       {modal?.type === 'manage' && (
-        <Modal title={`Dr. ${modal.doctor.full_name}`} subtitle={`${modal.doctor.specialty?.name || 'Doctor'} • ${modal.doctor.email}`} onClose={closeModal}>
+        <Modal title={`Dr. ${formatName(modal.doctor.full_name)}`} subtitle={`${modal.doctor.specialty?.name || 'Doctor'} • ${modal.doctor.email}`} onClose={closeModal}>
           {modal.doctor.billing && (
             <p style={{ margin: '0 0 0.5rem' }}>Current plan: <PlanBadge billing={modal.doctor.billing} /></p>
           )}
@@ -561,7 +562,7 @@ export default function ManageDoctors() {
             onGrant={(plan, note) =>
               run(
                 () => adminApi.post(`/admin/doctors/${modal.doctor.id}/subscription`, { plan, ...(note ? { note } : {}) }),
-                `${planLabel(plan)} subscription granted to Dr. ${modal.doctor.full_name}.`
+                `${planLabel(plan)} subscription granted to Dr. ${formatName(modal.doctor.full_name)}.`
               )
             }
           />

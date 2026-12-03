@@ -283,6 +283,7 @@ const APPT_SELECT = `
   SELECT a.id, a.patient_id, a.doctor_id, a.appointment_date, a.start_time, a.end_time, a.status, a.reason,
          a.cancellation_reason, a.cancelled_by, a.reminder_sent, a.consultation_type, a.reference_number,
          a.fee_at_booking, a.meeting_link, a.clinic_id, a.created_at, a.commission_rate, a.platform_fee, a.doctor_net,
+         a.payment_status, a.payment_expires_at,
          ${PATIENT_BRIEF_COLS}, ${DOCTOR_BRIEF_COLS}, ${clinicCols('ac', 'ac_')}
   FROM appointments a
   ${briefJoins('a.patient_id', 'a.doctor_id')}
@@ -319,7 +320,10 @@ async function appointmentsOut(rows, c, role) {
     consultation_type: r.consultation_type || 'in_person',
     reference_number: r.reference_number ?? null,
     fee_at_booking: r.fee_at_booking === null || r.fee_at_booking === undefined ? null : Number(r.fee_at_booking),
-    meeting_link: r.meeting_link ?? null,
+    // رابط الاجتماع مبيظهرش قبل الدفع
+    meeting_link: r.status === 'awaiting_payment' ? null : r.meeting_link ?? null,
+    payment_status: r.payment_status || 'not_required',
+    payment_expires_at: r.status === 'awaiting_payment' ? r.payment_expires_at ?? null : null,
     has_review: reviewed.has(r.id),
     created_at: r.created_at,
     ...(showMoney ? { commission_rate: num(r.commission_rate), platform_fee: num(r.platform_fee), doctor_net: num(r.doctor_net) } : {}),

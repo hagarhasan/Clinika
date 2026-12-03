@@ -44,7 +44,7 @@ export default function BookingDoctorCard({ doctor, name, specialty, location, p
           <span><Check size={11} /></span>
         </div>
         <div className="booking-doctor-details">
-          <h3>{name}{doctor && <span className="top-rated">Top Rated</span>}</h3>
+          <h3>{name}{Number(doctor?.rating_avg ?? doctor?.rating) >= 4.5 && <span className="top-rated">Top Rated</span>}</h3>
           <p className="doctor-specialty">{specialtyText}</p>
           <div className="doctor-meta">
             {locationText && <span><MapPin size={12} />{locationText}</span>}

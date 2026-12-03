@@ -13,9 +13,9 @@ const rangeText = (page, shown, total) => {
   const [from, to] = showingRange(page, PAGE_SIZE, total, shown);
   return `Showing ${from}–${to} of ${total}`;
 };
-const TABS = [['overview', 'Overview'], ['payments', 'Payments'], ['ledger', 'Commissions']];
+const TABS = [['overview', 'Overview'], ['payments', 'Payments'], ['ledger', 'Commissions'], ['refunds', 'Refunds']];
 const BADGE = { paid: 'bl-badge--success', pending: 'bl-badge--warn', failed: 'bl-badge--danger', due: 'bl-badge--warn' };
-const PURPOSE = { subscription: 'Subscription', dues: 'Commission dues' };
+const PURPOSE = { subscription: 'Subscription', dues: 'Commission dues', appointment: 'Online visit' };
 
 export default function AdminBilling() {
   const [tab, setTab] = useState('overview');
@@ -38,6 +38,7 @@ export default function AdminBilling() {
       {tab === 'overview' && <Overview />}
       {tab === 'payments' && <Payments />}
       {tab === 'ledger' && <Ledger setBanner={setBanner} />}
+      {tab === 'refunds' && <Refunds setBanner={setBanner} />}
     </div>
   );
 }
@@ -67,6 +68,7 @@ function Overview() {
   const s = data.subscriptions || {};
   const c = data.commission || {};
   const plans = data.doctors_by_plan || {};
+  const online = data.online_payments || {};
   return (
     <>
       <section className="bl-card p-4">
@@ -85,6 +87,15 @@ function Overview() {
           <Stat label="Due" value={formatMoney(c.due, cur)} hint="Not yet paid by doctors" />
           <Stat label="Collected" value={formatMoney(c.collected, cur)} />
           <Stat label="Pending payments" value={data.pending_payments ?? 0} hint="Started, not confirmed" />
+        </div>
+      </section>
+      <section className="bl-card p-4">
+        <h2>Online visits (paid by patients)</h2>
+        <div className="bl-grid bl-grid--4" style={{ marginTop: '0.8rem' }}>
+          <Stat label="Collected (all time)" value={formatMoney(online.total, cur)} />
+          <Stat label="Collected (this month)" value={formatMoney(online.this_month, cur)} />
+          <Stat label="Awaiting payment" value={online.awaiting_payment ?? 0} hint="Slots held right now" />
+          <Stat label="Refunds to send" value={online.refund_due ?? 0} hint="See the Refunds tab" />
         </div>
       </section>
       <section className="bl-card p-4">
@@ -125,7 +136,7 @@ function Payments() {
     <section className="bl-card p-4">
       <div className="bl-row">
         <Filter label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[['', 'All'], ['paid', 'Paid'], ['pending', 'Pending'], ['failed', 'Failed']]} />
-        <Filter label="Type" value={purpose} onChange={(v) => { setPurpose(v); setPage(1); }} options={[['', 'All'], ['subscription', 'Subscription'], ['dues', 'Commission dues']]} />
+        <Filter label="Type" value={purpose} onChange={(v) => { setPurpose(v); setPage(1); }} options={[['', 'All'], ['subscription', 'Subscription'], ['dues', 'Commission dues'], ['appointment', 'Online visits']]} />
       </div>
       <div className="bl-table-wrap" style={{ marginTop: '0.8rem' }}>
         <table className="bl-table">
@@ -147,6 +158,51 @@ function Payments() {
       {total > PAGE_SIZE && (
         <div className="bl-pager"><span>{rangeText(page, items.length, total)}</span><Pager page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} /></div>
       )}
+    </section>
+  );
+}
+
+function Refunds({ setBanner }) {
+  const queryClient = useQueryClient();
+  const [reloadKey, setReloadKey] = useState(0);
+  const [busyId, setBusyId] = useState(null);
+  const { items, loading, error } = useServerList('/admin/billing/refunds', {}, reloadKey);
+
+  const markDone = async (id) => {
+    setBusyId(id);
+    try {
+      await adminApi.patch(`/admin/billing/appointments/${id}/refunded`);
+      setReloadKey((n) => n + 1);
+      queryClient.invalidateQueries({ queryKey: ['billing'] });
+      setBanner({ type: 'success', text: 'Refund marked as done.' });
+    } catch (e) {
+      setBanner({ type: 'error', text: getErrorMessage(e) });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <section className="bl-card p-4">
+      <h2>Refunds to send</h2>
+      <p className="bl-sub">Online visits that were paid and then cancelled. Refund the patient from the Paymob dashboard (Payments, then Refund), then mark it here.</p>
+      <div className="bl-table-wrap">
+        <table className="bl-table">
+          <thead><tr><th>Visit</th><th>Patient</th><th>Doctor</th><th className="is-num">Amount</th><th /></tr></thead>
+          <tbody>
+            {items.map((r) => (
+              <tr key={r.id}>
+                <td>{r.reference_number || `#${r.id}`}<small>{formatDay(r.appointment_date)} · cancelled by {r.cancelled_by || 'n/a'}</small></td>
+                <td>{r.patient_name}<small>{r.patient_email}</small></td>
+                <td>{r.doctor_name ? `Dr. ${r.doctor_name.replace(/^Dr\.?\s+/i, '')}` : '—'}</td>
+                <td className="is-num">{formatMoney(r.fee_at_booking)}<small>{r.payment_reference}</small></td>
+                <td className="is-num"><button type="button" className="btn btn-sm btn-outline-primary" disabled={busyId === r.id} onClick={() => markDone(r.id)}>{busyId === r.id ? 'Saving…' : 'Mark refunded'}</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <TableState loading={loading} error={error} empty={!loading && !error && items.length === 0} />
+      </div>
     </section>
   );
 }

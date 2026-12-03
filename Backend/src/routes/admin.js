@@ -30,13 +30,13 @@ router.get('/stats', ah(async (_req, res) => {
   const n = async (sql, params = []) => (await scalar(sql, params)) || 0;
 
   const byStatus = zero(STATUSES);
-  for (const r of await dbq('SELECT status, COUNT(id) AS c FROM appointments GROUP BY status')) byStatus[r.status] = r.c;
+  for (const r of await dbq("SELECT status, COUNT(id) AS c FROM appointments WHERE status <> 'awaiting_payment' GROUP BY status")) byStatus[r.status] = r.c;
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
 
   const top = await dbq(
     `SELECT s.name, COUNT(a.id) AS c FROM specialties s
      JOIN doctors d ON d.specialty_id = s.id JOIN appointments a ON a.doctor_id = d.id
-     WHERE a.status <> 'cancelled' GROUP BY s.name ORDER BY COUNT(a.id) DESC LIMIT 5`
+     WHERE a.status NOT IN ('cancelled', 'awaiting_payment') GROUP BY s.name ORDER BY COUNT(a.id) DESC LIMIT 5`
   );
   const doctorsByStatus = zero(DOCTOR_STATUSES);
   for (const r of await dbq('SELECT status, COUNT(id) AS c FROM doctors GROUP BY status')) doctorsByStatus[r.status] = r.c;
@@ -53,8 +53,8 @@ router.get('/stats', ah(async (_req, res) => {
     appointments: {
       total,
       by_status: byStatus,
-      today: await n('SELECT COUNT(id) FROM appointments WHERE appointment_date = $1::date', [today]),
-      this_month: await n('SELECT COUNT(id) FROM appointments WHERE appointment_date >= $1::date', [monthStart]),
+      today: await n("SELECT COUNT(id) FROM appointments WHERE appointment_date = $1::date AND status <> 'awaiting_payment'", [today]),
+      this_month: await n("SELECT COUNT(id) FROM appointments WHERE appointment_date >= $1::date AND status <> 'awaiting_payment'", [monthStart]),
       cancellation_rate: total ? Math.round((byStatus.cancelled / total) * 1000) / 10 : 0.0,
     },
     top_specialties: top.map((r) => ({ name: r.name, appointments: r.c })),
@@ -422,6 +422,12 @@ router.get('/billing/overview', ah(async (_req, res) => {
       due: await num(`SELECT COALESCE(SUM(amount), 0) FROM doctor_ledger WHERE status = 'due'`),
       collected: await num(`SELECT COALESCE(SUM(amount), 0) FROM doctor_ledger WHERE status = 'paid'`),
     },
+    online_payments: {
+      total: (await num(`SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE purpose = 'appointment' AND status = 'paid'`)) / 100,
+      this_month: (await num(`SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE purpose = 'appointment' AND status = 'paid' AND paid_at >= $1::date`, [monthStart])) / 100,
+      refund_due: await num(`SELECT COUNT(id) FROM appointments WHERE payment_status = 'refund_due'`),
+      awaiting_payment: await num(`SELECT COUNT(id) FROM appointments WHERE status = 'awaiting_payment'`),
+    },
     doctors_by_plan: byPlan,
     pending_payments: await num(`SELECT COUNT(id) FROM payments WHERE status = 'pending'`),
   });
@@ -430,7 +436,7 @@ router.get('/billing/overview', ah(async (_req, res) => {
 router.get('/billing/payments', ah(async (req, res) => {
   const q = query(req);
   const status = q.enum('status', ['pending', 'paid', 'failed']);
-  const purpose = q.enum('purpose', ['subscription', 'dues']);
+  const purpose = q.enum('purpose', ['subscription', 'dues', 'appointment']);
   const doctorId = q.int('doctor_id');
   const limit = q.int('limit', { def: 20, ge: 1, le: 100 });
   const offset = q.int('offset', { def: 0, ge: 0 });
@@ -489,6 +495,32 @@ router.patch('/billing/ledger/:ledger_id/settle', ah(async (req, res) => {
     await logActivity(c, req.user.id, 'ledger_settled', 'doctor_ledger', id, `Commission entry #${id} settled manually`);
   });
   res.json({ id, status: 'paid' });
+}));
+
+// كشوفات أونلاين اتدفعت واتلغت وستنى الأدمن يرجّع فلوسها
+router.get('/billing/refunds', ah(async (req, res) => {
+  const rows = await dbq(
+    `SELECT a.id, a.reference_number, a.appointment_date, a.start_time, a.fee_at_booking, a.cancelled_by, a.cancellation_reason,
+            pu.full_name AS patient_name, pu.email AS patient_email, du.full_name AS doctor_name,
+            (SELECT p.reference FROM payments p WHERE p.appointment_id = a.id AND p.status = 'paid' ORDER BY p.id DESC LIMIT 1) AS payment_reference
+     FROM appointments a
+     JOIN patients pt ON pt.id = a.patient_id JOIN users pu ON pu.id = pt.user_id
+     JOIN doctors d ON d.id = a.doctor_id JOIN users du ON du.id = d.user_id
+     WHERE a.payment_status = 'refund_due' ORDER BY a.updated_at DESC LIMIT 200`
+  );
+  res.set('X-Total-Count', String(rows.length));
+  res.json(rows.map((r) => ({ ...r, fee_at_booking: r.fee_at_booking === null ? null : Number(r.fee_at_booking) })));
+}));
+
+// الأدمن رجّع فلوس كشف أونلاين اتلغى (من لوحة Paymob أو يدويًا) وبيعلّمه
+router.patch('/billing/appointments/:appointment_id/refunded', ah(async (req, res) => {
+  const id = pathInt(req, 'appointment_id');
+  const a = await one(`SELECT id, payment_status, reference_number FROM appointments WHERE id = $1`, [id]);
+  if (!a) throw new HttpError(404, 'Appointment not found');
+  if (a.payment_status !== 'refund_due') throw new HttpError(400, 'This appointment has no refund pending');
+  await update('appointments', id, { payment_status: 'refunded', updated_at: new Date() });
+  await logActivity(undefined, req.user.id, 'appointment_refunded', 'appointment', id, `${a.reference_number || `#${id}`} refund marked as done`);
+  res.json({ id, payment_status: 'refunded' });
 }));
 
 // منح/تجديد اشتراك يدويًا (مثلًا الدكتور دفع تحويل بنكي أو InstaPay). بيتسجل كعملية دفع provider = manual.

@@ -12,6 +12,7 @@ import { uploadAvatar } from '../../api/uploadsApi';
 import { updateMe } from '../../api/authApi';
 import { updateDoctor } from '../../api/doctorsApi';
 import AppearanceCard from '../../Components/profile/AppearanceCard';
+import ClinicCard from '../../Components/profile/ClinicCard';
 
 const MAX_AVATAR_MB = 3;
 
@@ -188,7 +189,7 @@ export default function DashDoctProfile() {
               </select>
             </div>
             <div className="cl-pd-field cl-pd-field--wide">
-              <label htmlFor="doctor-bio">About you</label>
+              <label htmlFor="doctor-bio">About you (at least 20 characters)</label>
               <textarea id="doctor-bio" rows={3} value={draft.bio} onChange={(event) => setField('bio', event.target.value)} />
             </div>
             <label className="cl-pd-field">
@@ -224,6 +225,8 @@ export default function DashDoctProfile() {
           </dl>
         )}
       </section>
+
+      <ClinicCard clinic={profile.clinic} room={profile.room} onSaved={refresh} />
 
       <CredentialsEditor
         key={(profile.credentials || []).map((c) => c.id ?? c.title).join('|')}

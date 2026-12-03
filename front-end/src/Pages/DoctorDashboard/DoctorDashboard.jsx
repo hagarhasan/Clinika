@@ -11,6 +11,7 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUnreadCount } from '../../hooks/useNotifications';
 import SubscriptionBanner from '../../Components/billing/SubscriptionBanner';
+import ProfileCompletionBanner from '../../Components/profile/ProfileCompletionBanner';
 import { getLogoutDestination } from '../../utils/logoutNavigation';
 
 
@@ -40,12 +41,14 @@ export const initials = (n = '') =>
   n.trim().split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 export const drName = (n = '') => formatName(n);
 
+// Colours are CSS variables (see theme.css) so the whole doctor portal follows light/dark mode.
 export const C = {
-  primary: '#0050cb', text: '#191c1e', muted: '#424655', secondary: '#d7e4f4', low: '#f2f4f6',
-  container: '#eceef0', high: '#e6e8ea', white: '#ffffff', border: '#c2c6d8', outline: '#737687',
-  errBg: '#ffdad6', errText: '#93000a', error: '#ba1a1a', primaryFixed: '#dae1ff', sec: '#53606d',
+  primary: 'var(--doc-primary)', text: 'var(--doc-text)', muted: 'var(--doc-muted)', secondary: 'var(--doc-secondary)',
+  low: 'var(--doc-low)', container: 'var(--doc-container)', high: 'var(--doc-high)', white: 'var(--doc-white)',
+  border: 'var(--doc-border)', outline: 'var(--doc-outline)', errBg: 'var(--doc-err-bg)', errText: 'var(--doc-err-text)',
+  error: 'var(--doc-error)', primaryFixed: 'var(--doc-primary-fixed)', sec: 'var(--doc-sec)',
 };
-export const card = { backgroundColor: '#fff', borderRadius: '16px', boxShadow: '0 1px 8px rgba(0,0,0,0.05)', padding: '24px' };
+export const card = { backgroundColor: 'var(--doc-white)', borderRadius: '16px', boxShadow: 'var(--doc-card-shadow)', padding: '24px' };
 export const pill = (bg, color) => ({
   display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: bg, color,
   padding: '4px 12px', borderRadius: '999px', fontSize: '11px', fontWeight: 700,
@@ -56,7 +59,7 @@ export const btn = (bg, color, extra = {}) => ({
   fontWeight: 600, fontSize: 14, cursor: 'pointer', ...extra,
 });
 export const STATUS_UI = {
-  pending: { bg: C.secondary, color: '#101d28', dot: C.sec },
+  pending: { bg: C.secondary, color: 'var(--doc-text)', dot: C.sec },
   confirmed: { bg: C.primaryFixed, color: C.primary, dot: C.primary },
   completed: { bg: C.container, color: C.muted, dot: C.primary },
   cancelled: { bg: C.errBg, color: C.errText, dot: C.error },
@@ -180,11 +183,12 @@ export default function DoctorDashboard() {
         onLogout={logout}
       >
         {state.error && (
-          <div style={{ ...card, backgroundColor: '#fdecec', color: '#b71c1c', fontSize: 13, padding: '12px 16px', marginBottom: 18 }}>
+          <div style={{ ...card, backgroundColor: 'var(--doc-err-bg)', color: 'var(--doc-err-text)', fontSize: 13, padding: '12px 16px', marginBottom: 18 }}>
             <i className="fa-solid fa-circle-exclamation" /> {state.error}
           </div>
         )}
         <SubscriptionBanner billing={state.profile?.billing} />
+        <ProfileCompletionBanner completion={state.profile?.profile_completion} />
         <Outlet context={{ user: state.user, profile: state.profile, refresh }} />
       </DashboardLayout>
     </DoctorDataContext.Provider>

@@ -38,6 +38,9 @@ const settings = {
   MAX_ADVANCE_BOOKING_DAYS: int('MAX_ADVANCE_BOOKING_DAYS', 60),
   CANCEL_MIN_HOURS_BEFORE: int('CANCEL_MIN_HOURS_BEFORE', 2),
   AUTO_CONFIRM_APPOINTMENTS: bool('AUTO_CONFIRM_APPOINTMENTS', false),
+  // الحجز الأونلاين لازم يتدفع أونلاين. الموعد بيتحجز مؤقتًا PAYMENT_HOLD_MINUTES دقيقة لحد ما الدفع يتأكد.
+  ONLINE_PAYMENT_REQUIRED: bool('ONLINE_PAYMENT_REQUIRED', true),
+  PAYMENT_HOLD_MINUTES: int('PAYMENT_HOLD_MINUTES', 15),
 
   CRON_SECRET: str('CRON_SECRET', ''),
 

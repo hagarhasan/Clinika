@@ -159,8 +159,50 @@ router.get('/', ah(async (req, res) => {
   res.json(doctors.map((d) => repo.doctorOut(d, ratings, slots[d.id] && slots[d.id][0] ? slots[d.id][0] : null, clinics[d.id])));
 }));
 
+/** الدكتور لازم يكمّل بياناته عشان المرضى يقدروا يحجزوا عنده. الشهادات مش مطلوبة. */
+async function profileCompletion(doctor) {
+  const missing = [];
+  const phone = await scalar('SELECT phone FROM users WHERE id = $1', [doctor.user_id]);
+  const schedules = (await scalar('SELECT COUNT(id) FROM doctor_schedules WHERE doctor_id = $1 AND is_active = true', [doctor.id])) || 0;
+  const clinic = doctor.clinic;
+  if (!phone) missing.push({ key: 'phone', label: 'Phone number', to: '/doctor-dashboard/my-profile' });
+  if (!doctor.photo_url) missing.push({ key: 'photo', label: 'Profile photo', to: '/doctor-dashboard/my-profile' });
+  if (!doctor.bio || String(doctor.bio).trim().length < 20) missing.push({ key: 'bio', label: 'About you (at least 20 characters)', to: '/doctor-dashboard/my-profile' });
+  if (doctor.years_of_experience === null || doctor.years_of_experience === undefined) missing.push({ key: 'experience', label: 'Years of experience', to: '/doctor-dashboard/my-profile' });
+  if (!(Number(doctor.consultation_fee) > 0)) missing.push({ key: 'fee', label: 'Consultation fee', to: '/doctor-dashboard/my-profile' });
+  if (!clinic || !clinic.name || !clinic.address || !clinic.city) missing.push({ key: 'clinic', label: 'Clinic name, address and city', to: '/doctor-dashboard/my-profile' });
+  if (!schedules) missing.push({ key: 'schedule', label: 'Working hours', to: '/doctor-dashboard/manage-availability' });
+  const total = 7;
+  return { complete: missing.length === 0, percent: Math.round(((total - missing.length) / total) * 100), missing };
+}
+
 router.get('/me/profile', currentDoctor, ah(async (req, res) => {
-  res.json(repo.doctorOut(req.doctor, await repo.ratingsFor([req.doctor.id]), null, null, true));
+  const out = repo.doctorOut(req.doctor, await repo.ratingsFor([req.doctor.id]), null, null, true);
+  res.json({ ...out, profile_completion: await profileCompletion(req.doctor) });
+}));
+
+// الدكتور بيدخل بيانات عيادته بنفسه. لو عيادته الحالية مشتركة مع دكاترة تانيين بننشئ عيادة جديدة ليه بدل ما نغيّر عيادة غيره.
+router.put('/me/clinic', currentDoctor, ah(async (req, res) => {
+  const p = parseBody(S.ClinicIn, req.body);
+  const doctor = req.doctor;
+  const fields = ['address', 'city', 'district', 'phone', 'email', 'description', 'latitude', 'longitude', 'parking_info'];
+  if (!p.address || !p.city) throw new HttpError(400, 'Clinic address and city are required');
+  const data = { name: p.name };
+  for (const f of fields) data[f] = p[f] ?? null;
+  await tx(async (c) => {
+    const shared = doctor.clinic_id
+      ? await scalar('SELECT id FROM doctors WHERE clinic_id = $1 AND id <> $2 LIMIT 1', [doctor.clinic_id, doctor.id], c)
+      : null;
+    if (doctor.clinic_id && !shared) {
+      await update('clinics', doctor.clinic_id, { ...data, is_active: true }, c);
+    } else {
+      const clinic = await insert('clinics', { ...data, is_active: true }, c);
+      await update('doctors', doctor.id, { clinic_id: clinic.id }, c);
+    }
+    await logActivity(c, req.user.id, 'clinic_updated', 'doctor', doctor.id, `Dr. ${req.user.full_name} updated their clinic details`);
+  });
+  const fresh = await repo.loadDoctor(doctor.id);
+  res.json({ ...repo.doctorOut(fresh, await repo.ratingsFor([doctor.id]), null, null, true), profile_completion: await profileCompletion(fresh) });
 }));
 
 router.get('/me/stats', currentDoctor, ah(async (req, res) => {

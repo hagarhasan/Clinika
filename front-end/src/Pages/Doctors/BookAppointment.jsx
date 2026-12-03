@@ -27,6 +27,7 @@ import "./BookAppointment.css";
 import { useAuth } from "../../context/AuthContext";
 import BookingAccessNotice from "../../Components/Booking/BookingAccessNotice";
 import BookingDoctorCard from "../../Components/Booking/BookingDoctorCard";
+import { goToCheckout } from "../../utils/billing";
 
 const formatLocalDate = (date) => {
   const year = date.getFullYear();
@@ -86,6 +87,7 @@ export default function BookAppointment() {
 
   const doctorPrice = doctor?.fee ?? doctor?.consultation_fee ?? doctor?.consultationFee ?? 0;
   const doctorImage = doctor?.image || doctor?.photo_url || "";
+  const offersOnline = doctor?.offers_online !== false;
 
   // Original profile URL
   const profilePath = location.state?.from || `/doctors/doctor_profile/${id}`;
@@ -95,6 +97,7 @@ export default function BookAppointment() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showAccessNotice, setShowAccessNotice] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
 
   const upcomingDates = useMemo(() => getUpcomingDates(14), []);
 
@@ -153,6 +156,21 @@ export default function BookAppointment() {
     }
   }, [availableSlots, selectedTime]);
 
+  // The real clinic of this doctor (the one that matches the selected slot when they work in more than one)
+  const clinicSource = doctorQuery.data || doctor;
+  const clinicList = Array.isArray(clinicSource?.clinics) && clinicSource.clinics.length
+    ? clinicSource.clinics
+    : clinicSource?.clinic && typeof clinicSource.clinic === "object"
+    ? [clinicSource.clinic]
+    : [];
+  const activeClinic =
+    clinicList.find((c) => String(c.id) === String(selectedSlot?.clinic_id)) || clinicList[0] || null;
+  const roomText = clinicSource?.room ? (/^room/i.test(clinicSource.room) ? clinicSource.room : `Room ${clinicSource.room}`) : "";
+  const clinicText = activeClinic
+    ? [roomText, activeClinic.name, activeClinic.address || activeClinic.city].filter(Boolean).join(", ")
+    : "Clinic details will appear once the doctor adds them";
+  const isOnline = modality === "video";
+
   const formattedDate = selectedDate
     ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString("en-US", {
         weekday: "long",
@@ -209,7 +227,7 @@ export default function BookAppointment() {
     setLoading(true);
 
     try {
-      await createAppointment.mutateAsync({
+      const booked = await createAppointment.mutateAsync({
         doctor_id: Number(doctor.id || id),
         appointment_date: selectedDate,
         start_time: selectedTime,
@@ -217,6 +235,16 @@ export default function BookAppointment() {
         consultation_type: modality === "in-person" ? "in_person" : "online",
         clinic_id: Number(clinicId),
       });
+
+      // Online visits are paid first: the slot is held for a few minutes and the patient is sent to the payment page.
+      if (booked?.payment?.checkout_url) {
+        setRedirecting(true);
+        showToast({ type: "success", title: "Slot reserved", message: "Redirecting you to the secure payment page..." });
+        if (goToCheckout(booked.payment.checkout_url)) return;
+        setRedirecting(false);
+        setError("We could not open the payment page. Open My Appointments and press Pay now to finish booking.");
+        return;
+      }
 
       setConfirmed(true);
       showToast({
@@ -350,7 +378,7 @@ export default function BookAppointment() {
                   <h4>In-Person Consultation</h4>
 
                   <p>
-                    Room 304, Heliopolis Medical Pavilion
+                    {clinicText}
                   </p>
 
                   <span className="modality-note">
@@ -363,7 +391,10 @@ export default function BookAppointment() {
                   className={`modality-card ${
                     modality === "video" ? "selected" : ""
                   }`}
-                  onClick={() => setModality("video")}
+                  onClick={() => offersOnline && setModality("video")}
+                  disabled={!offersOnline}
+                  aria-disabled={!offersOnline}
+                  title={offersOnline ? undefined : "This doctor does not offer online consultations"}
                 >
                   <div className="modality-icon video-icon">
                     <Video size={19} />
@@ -378,11 +409,13 @@ export default function BookAppointment() {
                   <h4>Video Invitation Link</h4>
 
                   <p>
-                    Meeting link sent directly to your registered email.
+                    {offersOnline
+                      ? "Pay online to confirm. The meeting link appears in your appointments."
+                      : "This doctor does not offer online consultations."}
                   </p>
 
                   <span className="modality-note">
-                    Join from Home
+                    {offersOnline ? "Join from Home" : "Not available"}
                   </span>
                 </button>
 
@@ -533,7 +566,7 @@ export default function BookAppointment() {
 
                 <strong className="summary-blue">
                   {modality === "in-person"
-                    ? "In-Person (Room 304)"
+                    ? activeClinic?.name || "In-Person"
                     : "Video Consultation"}
                 </strong>
               </div>
@@ -563,7 +596,7 @@ export default function BookAppointment() {
 
               <div className="summary-row">
                 <span>Payment Mode</span>
-                <strong>Payment at the clinic</strong>
+                <strong>{isOnline ? "Pay online now" : "Payment at the clinic"}</strong>
               </div>
 
               <div className="summary-divider"></div>
@@ -587,9 +620,9 @@ export default function BookAppointment() {
   type="button"
   className="confirm-booking-btn btn btn-primary"
   onClick={handleConfirm}
-  disabled={!doctor || loading || authLoading}
+  disabled={!doctor || loading || authLoading || redirecting}
 >
-  {authLoading ? "Checking account..." : loading ? "Booking..." : "Confirm Appointment"}
+  {authLoading ? "Checking account..." : redirecting ? "Redirecting to payment..." : loading ? "Booking..." : isOnline ? `Pay ${doctorPrice} EGP & Book` : "Confirm Appointment"}
   <ArrowRight size={16} />
 </button>
 {showAccessNotice && <BookingAccessNotice />}

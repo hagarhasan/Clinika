@@ -3,6 +3,8 @@ import { request } from './client.js';
 /** @returns {Promise<{data:any[],total?:number}>} */
 export const listDoctors = (params = {}, signal) => request('/doctors', { params, signal });
 export const getDoctor = (id, signal) => request(`/doctors/${id}`, { signal }).then((r) => r.data);
+/** The doctor enters / updates their own clinic (name, address, city ...). */
+export const updateMyClinic = (body) => request('/doctors/me/clinic', { method: 'PUT', body }).then((r) => r.data);
 export const getMyDoctorProfile = (signal) => request('/doctors/me/profile', { signal }).then((r) => r.data);
 export const getDoctorStats = (signal) => request('/doctors/me/stats', { signal }).then((r) => r.data);
 export const createDoctor = (body) => request('/doctors', { method: 'POST', body }).then((r) => r.data);

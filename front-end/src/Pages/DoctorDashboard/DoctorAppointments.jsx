@@ -109,7 +109,7 @@ export default function DoctorAppointments() {
       </div>
 
       {msg && (
-        <div role="status" style={{ ...card, padding: '12px 16px', backgroundColor: msg.ok ? '#ECFDF5' : C.errBg, color: msg.ok ? '#047857' : C.errText, fontSize: 13, fontWeight: 600 }}>
+        <div role="status" style={{ ...card, padding: '12px 16px', backgroundColor: msg.ok ? 'var(--dash-success-soft)' : C.errBg, color: msg.ok ? 'var(--dash-success)' : C.errText, fontSize: 13, fontWeight: 600 }}>
           {msg.text}
         </div>
       )}

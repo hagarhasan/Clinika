@@ -7,8 +7,11 @@ import { useAppointmentActions } from '../../hooks/useAppointments';
 import RescheduleModal from '../appointments/RescheduleModal';
 import ReviewModal from '../appointments/ReviewModal';
 import { getErrorMessage } from '../../api/client';
+import { payForAppointment } from '../../api/appointmentsApi';
+import { goToCheckout } from '../../utils/billing';
 
-const CANCELLABLE = ['pending', 'confirmed'];
+const CANCELLABLE = ['awaiting_payment', 'pending', 'confirmed'];
+const RESCHEDULABLE = ['pending', 'confirmed'];
 
 // onChanged(message) runs after the server confirms a change (cancel, reschedule, review).
 // `onCancelled` is kept as an alias for older callers.
@@ -20,11 +23,26 @@ export default function AppointmentCard({ appointment, onChanged, onCancelled })
   const [cancelReason, setCancelReason] = useState('');
   const [error, setError] = useState('');
   const [modal, setModal] = useState(null); // 'reschedule' | 'review' | null
+  const [paying, setPaying] = useState(false);
   const busy = cancel.isPending;
+  const awaitingPayment = status === 'awaiting_payment';
+  const refundDue = appointment.payment_status === 'refund_due';
 
   const isOnline = appointment.consultation_type === 'online';
   const canCancel = CANCELLABLE.includes(status);
   const place = isOnline ? 'Online consultation' : clinic?.name || doctor.clinic_name || 'In-person visit';
+
+  async function handlePay() {
+    setError('');
+    setPaying(true);
+    try {
+      const payment = await payForAppointment(id);
+      if (!goToCheckout(payment?.checkout_url)) throw new Error('The payment link was not returned. Please try again.');
+    } catch (err) {
+      setPaying(false);
+      setError(getErrorMessage(err));
+    }
+  }
 
   async function handleConfirmCancel() {
     setError('');
@@ -72,6 +90,14 @@ export default function AppointmentCard({ appointment, onChanged, onCancelled })
             )}
           </ul>
 
+          {awaitingPayment && (
+            <p className="cl-pd-muted" role="status">
+              Waiting for payment. The slot is held for a few minutes
+              {appointment.payment_expires_at ? ` (until ${new Date(appointment.payment_expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}
+              {' '}and is released if you do not pay.
+            </p>
+          )}
+          {refundDue && <p className="cl-pd-muted">Your payment will be refunded.</p>}
           {reason && <p className="cl-pd-muted">Reason: {reason}</p>}
           {status === 'cancelled' && appointment.cancellation_reason && (
             <p className="cl-pd-muted">Cancellation reason: {appointment.cancellation_reason}</p>
@@ -89,7 +115,12 @@ export default function AppointmentCard({ appointment, onChanged, onCancelled })
             Join online
           </a>
         )}
-        {canCancel && (
+        {awaitingPayment && (
+          <button type="button" className="cl-pd-btn cl-pd-btn--primary" disabled={paying} onClick={handlePay}>
+            {paying ? 'Opening payment…' : `Pay ${appointment.fee_at_booking ?? ''} EGP now`}
+          </button>
+        )}
+        {RESCHEDULABLE.includes(status) && (
           <button type="button" className="cl-pd-btn" onClick={() => setModal('reschedule')}>
             Reschedule
           </button>
@@ -102,6 +133,7 @@ export default function AppointmentCard({ appointment, onChanged, onCancelled })
         {status === 'completed' && appointment.has_review && (
           <span className="cl-pd-muted">Reviewed ✓</span>
         )}
+        {error && !confirming && <p className="cl-pd-confirm__error" role="alert">{error}</p>}
         {canCancel && !confirming && (
           <button type="button" className="cl-pd-btn cl-pd-btn--danger" onClick={() => setConfirming(true)}>
             Cancel appointment

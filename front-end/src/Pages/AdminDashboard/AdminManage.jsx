@@ -10,6 +10,7 @@ import useServerList from './useServerList';
 
 const PAGE_SIZE = 8;
 const APPT_STATUS = {
+  awaiting_payment: 'Awaiting payment',
   pending: 'Pending',
   confirmed: 'Confirmed',
   completed: 'Completed',

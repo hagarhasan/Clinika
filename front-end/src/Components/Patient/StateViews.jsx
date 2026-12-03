@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import SharedStatusBadge from '../ui/StatusBadge';
 
 const STATUS_LABELS = {
+  awaiting_payment: 'Awaiting payment',
   pending: 'Pending',
   confirmed: 'Confirmed',
   completed: 'Completed',

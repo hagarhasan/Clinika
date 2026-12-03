@@ -2,6 +2,7 @@ const STATUS_STYLES = {
   confirmed: 'success',
   completed: 'secondary',
   pending: 'warning',
+  awaiting_payment: 'warning',
   cancelled: 'danger',
   rejected: 'danger',
   no_show: 'danger',

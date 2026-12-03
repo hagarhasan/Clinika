@@ -7,8 +7,10 @@ const { notify, logActivity } = require('./notifications');
 const { findSlot } = require('./slots');
 const { nowLocal, normMinute, hhmm, pad } = require('../utils/time');
 const { commissionFor } = require('./billingMath');
+const { expireUnpaidAppointments } = require('./holds');
 
 async function createBooking(c, { patient, doctor, appointmentDate, startTime, reason, consultationType, actor, status = null, clinicId = null }) {
+  await expireUnpaidAppointments(c);
   if (!doctor.is_active || doctor.billing_active === false) throw new HttpError(400, 'This doctor is not available for booking');
   if (consultationType === 'online' && !doctor.offers_online) {
     throw new HttpError(400, 'This doctor does not offer online consultations');
@@ -28,7 +30,7 @@ async function createBooking(c, { patient, doctor, appointmentDate, startTime, r
 
   const clash = await scalar(
     `SELECT id FROM appointments WHERE patient_id = $1 AND appointment_date = $2::date AND start_time = $3::time
-       AND status IN ('pending','confirmed')`,
+       AND status IN ('pending','confirmed','awaiting_payment')`,
     [patient.id, appointmentDate, start],
     c
   );
@@ -37,7 +39,11 @@ async function createBooking(c, { patient, doctor, appointmentDate, startTime, r
   const rate = doctor.billing_plan === 'commission' ? Number(doctor.commission_rate || 0) : 0;
   const commission = { rate, ...commissionFor(doctor.consultation_fee, rate) };
 
-  const finalStatus = status || (settings.AUTO_CONFIRM_APPOINTMENTS ? 'confirmed' : 'pending');
+  // الكشف الأونلاين اللي المريض بيحجزه بنفسه لازم يتدفع أونلاين: الميعاد بيتحجز مؤقتًا لحد ما الدفع يتأكد.
+  // الأدمن (status محدد) والكشف الحضوري (بيتدفع في العيادة) مش بيتأثروا.
+  const needsPayment =
+    settings.ONLINE_PAYMENT_REQUIRED && consultationType === 'online' && !status && actor.role === 'patient' && Number(doctor.consultation_fee) > 0;
+  const finalStatus = needsPayment ? 'awaiting_payment' : status || (settings.AUTO_CONFIRM_APPOINTMENTS ? 'confirmed' : 'pending');
   let appt;
   try {
     appt = await insert(
@@ -58,6 +64,8 @@ async function createBooking(c, { patient, doctor, appointmentDate, startTime, r
         platform_fee: commission.platform_fee,
         doctor_net: commission.doctor_net,
         clinic_id: slot.clinic_id,
+        payment_status: needsPayment ? 'awaiting' : 'not_required',
+        payment_expires_at: needsPayment ? new Date(Date.now() + settings.PAYMENT_HOLD_MINUTES * 60000) : null,
         created_at: new Date(),
         updated_at: new Date(),
       },
@@ -75,8 +83,13 @@ async function createBooking(c, { patient, doctor, appointmentDate, startTime, r
   await exec('UPDATE appointments SET reference_number = $1, meeting_link = $2 WHERE id = $3', [reference, meetingLink, appt.id], c);
 
   const when = `${appointmentDate} ${hhmm(start)}`;
-  await notify(c, doctor.user_id, 'New appointment', `${patient.full_name} booked ${when} (${reference}).`, 'appointment');
-  await notify(c, patient.user_id, 'Appointment booked', `Your appointment with Dr. ${doctor.full_name} on ${when} was booked (${reference}).`, 'appointment');
+  if (needsPayment) {
+    // الدكتور مبيعرفش بالحجز غير بعد ما الدفع يتأكد
+    await notify(c, patient.user_id, 'Complete your payment', `Pay within ${settings.PAYMENT_HOLD_MINUTES} minutes to confirm your online visit with Dr. ${doctor.full_name} on ${when} (${reference}).`, 'appointment');
+  } else {
+    await notify(c, doctor.user_id, 'New appointment', `${patient.full_name} booked ${when} (${reference}).`, 'appointment');
+    await notify(c, patient.user_id, 'Appointment booked', `Your appointment with Dr. ${doctor.full_name} on ${when} was booked (${reference}).`, 'appointment');
+  }
   await logActivity(c, actor.id, 'appointment_booked', 'appointment', appt.id, `${patient.full_name} booked Dr. ${doctor.full_name} on ${when}`);
   return appt.id;
 }

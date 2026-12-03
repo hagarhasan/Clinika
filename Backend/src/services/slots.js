@@ -1,5 +1,6 @@
 'use strict';
 const settings = require('../config');
+const { expireUnpaidAppointments } = require('./holds');
 const { HttpError } = require('../errors');
 const { query, scalar } = require('../db');
 const { nowLocal, addDays, weekday, timeToSec, normMinute } = require('../utils/time');
@@ -20,6 +21,7 @@ async function onLeave(doctorId, day, c) {
 }
 
 async function generateSlots(doctor, day, clinicIds = null, c) {
+  await expireUnpaidAppointments(c);
   // الدكتور اللي اشتراكه خلص (أو لسه ما دفعش) مبيظهرش له مواعيد
   if (!doctor.is_active || doctor.billing_active === false) return [];
   const today = nowLocal().date;
@@ -66,6 +68,7 @@ async function findSlot(doctor, day, start, clinicId = null, c) {
 }
 
 async function availabilityMap(doctors, start, end, clinicIds = null, c) {
+  await expireUnpaidAppointments(c);
   const result = {};
   for (const d of doctors) result[d.id] = [];
   const active = doctors.filter((d) => d.is_active && d.billing_active !== false);

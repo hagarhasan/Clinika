@@ -11,8 +11,10 @@ const repo = require('../repo');
 const { getDoctorProfile, getPatientProfile } = require('../services/access');
 const { createBooking } = require('../services/booking');
 const { recordCommission } = require('../services/ledger');
+const { checkoutForAppointment, publicBaseUrl } = require('../services/payments');
+const { expireUnpaidAppointments } = require('../services/holds');
 const { sendAppointmentEmail } = require('../services/email');
-const { notify, logActivity } = require('../services/notifications');
+const { notify, notifyAdmins, logActivity } = require('../services/notifications');
 const { findSlot } = require('../services/slots');
 const { nowLocal, naiveMs, timeToSec, normMinute, hhmm } = require('../utils/time');
 
@@ -47,7 +49,18 @@ router.post('/', currentPatient, ah(async (req, res) => {
       reason: p.reason, consultationType: p.consultation_type, actor: req.user, clinicId: p.clinic_id ?? null,
     })
   );
-  const row = await repo.loadAppointment(id);
+  let row = await repo.loadAppointment(id);
+
+  // كشف أونلاين: نجهّز رابط الدفع. لو البوابة فشلت نلغي الحجز المؤقت عشان الميعاد ميفضلش محجوز.
+  if (row.status === 'awaiting_payment') {
+    try {
+      const payment = await checkoutForAppointment({ appt: row, user: req.user, baseUrl: publicBaseUrl(req) });
+      return res.status(201).json({ ...(await repo.appointmentOut(row, undefined, 'patient')), payment });
+    } catch (e) {
+      await update('appointments', id, { status: 'cancelled', payment_status: 'failed', cancelled_by: 'system', cancellation_reason: 'Payment could not be started', updated_at: new Date() });
+      throw e;
+    }
+  }
 
   const kind = row.consultation_type === 'online' ? 'Online' : 'In-person';
   const clinic = repo.pickClinic(row, 'ac_');
@@ -67,7 +80,23 @@ router.post('/', currentPatient, ah(async (req, res) => {
     FEE: `${Number(row.fee_at_booking).toFixed(2)} EGP`,
     MEETING_LINK: row.meeting_link || '',
   });
-  res.status(201).json(await repo.appointmentOut(row));
+  res.status(201).json(await repo.appointmentOut(row, undefined, 'patient'));
+}));
+
+// المريض بيكمّل دفع حجز أونلاين لسه مستني الدفع (لو قفل صفحة الدفع). بيرجّع نفس الرابط لو لسه شغال.
+router.post('/:appointment_id/pay', auth, ah(async (req, res) => {
+  const id = pathInt(req, 'appointment_id');
+  await expireUnpaidAppointments();
+  const a = await getAppointment(id);
+  ensureAccess(req.user, a);
+  if (req.user.role !== 'patient') throw new HttpError(403, 'Only the patient can pay for this appointment');
+  if (a.status !== 'awaiting_payment') throw new HttpError(400, 'This appointment is not waiting for payment');
+  const open = await dbq(`SELECT * FROM payments WHERE appointment_id = $1 AND status = 'pending' AND checkout_url IS NOT NULL ORDER BY id DESC LIMIT 1`, [id]);
+  if (open[0]) {
+    const p = open[0];
+    return res.json({ reference: p.reference, amount: p.amount_cents / 100, currency: p.currency, status: p.status, checkout_url: p.checkout_url, expires_at: a.payment_expires_at });
+  }
+  res.json(await checkoutForAppointment({ appt: a, user: req.user, baseUrl: publicBaseUrl(req) }));
 }));
 
 // ---------- list / details ----------
@@ -94,6 +123,7 @@ router.get('/', auth, ah(async (req, res) => {
     if (doctorId) where.push(`a.doctor_id = ${p.add(doctorId)}`);
   } else if (user.role === 'doctor') {
     where.push(`a.doctor_id = ${p.add((await getDoctorProfile(user)).id)}`);
+    where.push(`a.status <> 'awaiting_payment'`); // الدكتور مبيشوفش حجز لسه متدفعش
     if (patientId) where.push(`a.patient_id = ${p.add(patientId)}`);
   } else {
     if (doctorId) where.push(`a.doctor_id = ${p.add(doctorId)}`);
@@ -101,7 +131,7 @@ router.get('/', auth, ah(async (req, res) => {
   }
 
   if (statusFilter) {
-    if (!['pending', 'confirmed', 'completed', 'cancelled', 'no_show'].includes(statusFilter)) throw new HttpError(400, 'Invalid status filter');
+    if (!['awaiting_payment', 'pending', 'confirmed', 'completed', 'cancelled', 'no_show'].includes(statusFilter)) throw new HttpError(400, 'Invalid status filter');
     where.push(`a.status = ${p.add(statusFilter)}`);
   }
   if (consultationType) where.push(`a.consultation_type = ${p.add(consultationType)}`);
@@ -172,13 +202,24 @@ router.patch('/:appointment_id/cancel', auth, ah(async (req, res) => {
   ensureAccess(req.user, a);
   const user = req.user;
 
-  if (!['pending', 'confirmed'].includes(a.status)) throw new HttpError(400, `Cannot cancel an appointment that is ${a.status}`);
+  if (!['awaiting_payment', 'pending', 'confirmed'].includes(a.status)) throw new HttpError(400, `Cannot cancel an appointment that is ${a.status}`);
+  if (a.status === 'awaiting_payment' && user.role === 'doctor') throw new HttpError(404, 'Appointment not found');
   if (user.role === 'patient' && tooLate(a)) {
     throw new HttpError(400, `Appointments can only be cancelled at least ${settings.CANCEL_MIN_HOURS_BEFORE} hours before the start time`);
   }
   await tx(async (c) => {
-    await update('appointments', id, { status: 'cancelled', cancelled_by: user.role, cancellation_reason: body.reason ?? null, updated_at: new Date() }, c);
-    if (user.role === 'patient') {
+    const wasPaid = a.payment_status === 'paid';
+    await update('appointments', id, { status: 'cancelled', cancelled_by: user.role, cancellation_reason: body.reason ?? null, updated_at: new Date(), ...(wasPaid ? { payment_status: 'refund_due' } : a.status === 'awaiting_payment' ? { payment_status: 'failed' } : {}) }, c);
+    if (a.status === 'awaiting_payment') {
+      await c.query(`UPDATE payments SET status = 'failed' WHERE appointment_id = $1 AND status = 'pending'`, [id]);
+    } else if (wasPaid) {
+      // الكشف اتدفع أونلاين: لازم الأدمن يرجّع الفلوس
+      await notify(c, a.p_user_id, 'Refund requested', `Your payment for ${refOf(a)} will be refunded.`, 'appointment');
+      await notifyAdmins(c, 'Refund needed', `${refOf(a)} was cancelled by the ${user.role} after an online payment. Please refund it.`, 'billing');
+    }
+    if (a.status === 'awaiting_payment') {
+      // الدكتور مكانش يعرف بالحجز
+    } else if (user.role === 'patient') {
       await notify(c, a.d_user_id, 'Appointment cancelled', `${a.p_full_name} cancelled the appointment on ${label(a)}.`, 'appointment');
     } else {
       await notify(c, a.p_user_id, 'Appointment cancelled', `Your appointment with Dr. ${a.d_full_name} on ${label(a)} was cancelled.`, 'appointment');
@@ -264,7 +305,7 @@ router.patch('/:appointment_id/status', auth, ah(async (req, res) => {
   await tx(async (c) => {
     await update('appointments', id, { status: p.status, updated_at: new Date() }, c);
     // لما الكشف يتم والدكتور على خطة النسبة: بنسجّل العمولة في دفتر الدكتور كمستحقة عليه (مرة واحدة لكل موعد)
-    if (p.status === 'completed') await recordCommission(c, { id, doctor_id: a.doctor_id, platform_fee: a.platform_fee });
+    if (p.status === 'completed') await recordCommission(c, { id, doctor_id: a.doctor_id, platform_fee: a.platform_fee }, { collected: a.payment_status === 'paid' });
     const [title, message] = messages[p.status];
     await notify(c, a.p_user_id, title, message, 'appointment');
     await logActivity(c, user.id, `appointment_${p.status}`, 'appointment', id, `${refOf(a)} marked ${p.status}`);

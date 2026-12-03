@@ -302,3 +302,18 @@
 .bl-card { background: var(--bl-surface); border: 1px solid var(--bl-border); border-radius: 16px; box-shadow: 0 1px 8px rgba(0, 0, 0, 0.04); }
 .bl-confirm { margin-top: 0.9rem; padding: 0.9rem 1rem; border-radius: 12px; background: var(--bl-warn-soft); color: var(--bl-warn); font-size: 0.86rem; }
 .bl-confirm .bl-row { margin-top: 0.6rem; }
+
+/* Registration: the specialty drop-down uses the same look as the other fields, in both themes */
+.register-field > select {
+  width: 100%;
+  height: 43px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--bl-surface-2);
+  color: var(--bl-text);
+  font-family: inherit;
+  font-size: 12px;
+}
+.register-field > select:focus { outline: none; border-color: var(--bl-primary); box-shadow: 0 0 0 3px var(--bl-primary-soft); }
+.register-field > input[type="number"] { width: 100%; }

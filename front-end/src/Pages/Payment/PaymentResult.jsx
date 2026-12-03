@@ -44,10 +44,13 @@ export default function PaymentResult() {
   const isDoctor = Boolean(token) && role === 'doctor';
   const { phase, payment, error } = state;
   const isDues = payment?.purpose === 'commission_dues' || payment?.purpose === 'dues';
+  const isAppointment = payment?.purpose === 'appointment';
 
   const billingLink = isDoctor
     ? <Link className="btn btn-primary" to="/doctor-dashboard/billing">Go to Billing</Link>
     : <Link className="btn btn-primary" to="/login">Sign in</Link>;
+  const apptLink = <Link className="btn btn-primary" to="/patient-dashboard/my-appointments">My appointments</Link>;
+  const rebookLink = <Link className="btn btn-primary" to="/doctors">Find a doctor</Link>;
   const homeLink = <Link className="btn btn-outline-secondary" to="/">Back to Home</Link>;
 
   let content;
@@ -66,13 +69,15 @@ export default function PaymentResult() {
         <h1>Payment received</h1>
         {payment?.amount != null && <div className="bl-result__amount">{formatMoney(payment.amount, payment.currency)}</div>}
         <p>
-          {isDues
+          {isAppointment
+            ? 'Your online visit is booked. You can find it, and the meeting link, in My Appointments.'
+            : isDues
             ? 'Your commission dues were settled. Thank you!'
             : isDoctor
               ? 'Your subscription is active. Patients can find and book you.'
               : 'Your subscription payment was received. Your request is waiting for admin approval; you will be able to sign in as soon as it is approved.'}
         </p>
-        <div className="bl-result__actions">{billingLink}{homeLink}</div>
+        <div className="bl-result__actions">{isAppointment ? apptLink : billingLink}{homeLink}</div>
       </>
     );
   } else if (phase === 'failed') {
@@ -80,8 +85,8 @@ export default function PaymentResult() {
       <>
         <div className="bl-result__icon is-fail" aria-hidden="true">✕</div>
         <h1>Payment did not go through</h1>
-        <p>No money was taken from you. {isDoctor ? 'You can try again from the Billing page.' : 'Once your account is approved, you can pay from the Billing page after signing in.'}</p>
-        <div className="bl-result__actions">{billingLink}{homeLink}</div>
+        <p>No money was taken from you. {isAppointment ? 'The slot was released, so you can book again.' : isDoctor ? 'You can try again from the Billing page.' : 'Once your account is approved, you can pay from the Billing page after signing in.'}</p>
+        <div className="bl-result__actions">{isAppointment ? rebookLink : billingLink}{homeLink}</div>
       </>
     );
   } else if (phase === 'pending') {
