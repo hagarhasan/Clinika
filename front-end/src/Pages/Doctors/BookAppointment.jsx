@@ -87,7 +87,7 @@ export default function BookAppointment() {
 
   const doctorPrice = doctor?.fee ?? doctor?.consultation_fee ?? doctor?.consultationFee ?? 0;
   // رسوم المنصة بتتضاف فوق سعر الكشف: 0 لو الدكتور مشترك، ونسبة (20%) لو على نظام العمولة
-  const feePercent = Number(doctor?.platform_fee_percent ?? 0);
+  const feePercent = Number(doctorQuery.data?.platform_fee_percent ?? doctor?.platform_fee_percent ?? 0);
   const platformFee = Math.round(Number(doctorPrice) * feePercent) / 100;
   const doctorShare = Number(doctorPrice) - platformFee;
   const totalDue = Number(doctorPrice); // المريض بيدفع السعر المعروض، والرسوم جزء منه
