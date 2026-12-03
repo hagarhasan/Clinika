@@ -42,7 +42,7 @@ async function createBooking(c, { patient, doctor, appointmentDate, startTime, r
   // الكشف الأونلاين اللي المريض بيحجزه بنفسه لازم يتدفع أونلاين: الميعاد بيتحجز مؤقتًا لحد ما الدفع يتأكد.
   // الأدمن (status محدد) والكشف الحضوري (بيتدفع في العيادة) مش بيتأثروا.
   const needsPayment =
-    settings.ONLINE_PAYMENT_REQUIRED && consultationType === 'online' && !status && actor.role === 'patient' && Number(doctor.consultation_fee) > 0;
+    settings.ONLINE_PAYMENT_REQUIRED && (consultationType === 'online' || settings.PREPAY_IN_PERSON) && !status && actor.role === 'patient' && Number(doctor.consultation_fee) > 0;
   const finalStatus = needsPayment ? 'awaiting_payment' : status || (settings.AUTO_CONFIRM_APPOINTMENTS ? 'confirmed' : 'pending');
   let appt;
   try {
@@ -85,7 +85,7 @@ async function createBooking(c, { patient, doctor, appointmentDate, startTime, r
   const when = `${appointmentDate} ${hhmm(start)}`;
   if (needsPayment) {
     // الدكتور مبيعرفش بالحجز غير بعد ما الدفع يتأكد
-    await notify(c, patient.user_id, 'Complete your payment', `Pay within ${settings.PAYMENT_HOLD_MINUTES} minutes to confirm your online visit with Dr. ${doctor.full_name} on ${when} (${reference}).`, 'appointment');
+    await notify(c, patient.user_id, 'Complete your payment', `Pay within ${settings.PAYMENT_HOLD_MINUTES} minutes to confirm your visit with Dr. ${doctor.full_name} on ${when} (${reference}).`, 'appointment');
   } else {
     await notify(c, doctor.user_id, 'New appointment', `${patient.full_name} booked ${when} (${reference}).`, 'appointment');
     await notify(c, patient.user_id, 'Appointment booked', `Your appointment with Dr. ${doctor.full_name} on ${when} was booked (${reference}).`, 'appointment');

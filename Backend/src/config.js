@@ -40,6 +40,8 @@ const settings = {
   AUTO_CONFIRM_APPOINTMENTS: bool('AUTO_CONFIRM_APPOINTMENTS', false),
   // الحجز الأونلاين لازم يتدفع أونلاين. الموعد بيتحجز مؤقتًا PAYMENT_HOLD_MINUTES دقيقة لحد ما الدفع يتأكد.
   ONLINE_PAYMENT_REQUIRED: bool('ONLINE_PAYMENT_REQUIRED', true),
+  // لو true: الحجز الحضوري كمان بيتدفع أونلاين قبل ما يتأكد (مش في العيادة)
+  PREPAY_IN_PERSON: bool('PREPAY_IN_PERSON', false),
   PAYMENT_HOLD_MINUTES: int('PAYMENT_HOLD_MINUTES', 15),
 
   CRON_SECRET: str('CRON_SECRET', ''),

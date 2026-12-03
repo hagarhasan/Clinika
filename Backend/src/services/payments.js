@@ -70,7 +70,7 @@ async function startCheckout(payment, { user, baseUrl, itemName }) {
     await update('payments', payment.id, { checkout_url: url, provider_order_id: providerOrderId });
     return url;
   } catch (e) {
-    await update('payments', payment.id, { status: 'failed' }).catch(() => {});
+    await update('payments', payment.id, { status: 'failed' }).catch(() => { });
     throw e;
   }
 }
@@ -144,10 +144,10 @@ async function applyPaymentResult(paymentId, outcome, info = {}) {
 
     const doctor = p.doctor_id
       ? await one(
-          'SELECT d.id, d.user_id, d.status, d.subscription_expires_at, u.full_name FROM doctors d JOIN users u ON u.id = d.user_id WHERE d.id = $1 FOR UPDATE OF d',
-          [p.doctor_id],
-          c
-        )
+        'SELECT d.id, d.user_id, d.status, d.subscription_expires_at, u.full_name FROM doctors d JOIN users u ON u.id = d.user_id WHERE d.id = $1 FOR UPDATE OF d',
+        [p.doctor_id],
+        c
+      )
       : null;
 
     if (outcome !== 'paid') {
@@ -183,13 +183,13 @@ async function applyPaymentResult(paymentId, outcome, info = {}) {
 async function applyAppointmentPayment(c, p, outcome, info) {
   const a = p.appointment_id
     ? await one(
-        `SELECT a.*, d.user_id AS d_user_id, du.full_name AS d_name, pt.user_id AS p_user_id, pu.full_name AS p_name
+      `SELECT a.*, d.user_id AS d_user_id, du.full_name AS d_name, pt.user_id AS p_user_id, pu.full_name AS p_name
          FROM appointments a JOIN doctors d ON d.id = a.doctor_id JOIN users du ON du.id = d.user_id
          JOIN patients pt ON pt.id = a.patient_id JOIN users pu ON pu.id = pt.user_id
          WHERE a.id = $1 FOR UPDATE OF a`,
-        [p.appointment_id],
-        c
-      )
+      [p.appointment_id],
+      c
+    )
     : null;
   const when = a ? `${String(a.appointment_date).slice(0, 10)} ${String(a.start_time).slice(0, 5)}` : '';
 
@@ -198,7 +198,7 @@ async function applyAppointmentPayment(c, p, outcome, info) {
     const failed = await update('payments', p.id, { status: 'failed', provider_transaction_id: info.transactionId || null, raw_callback: info.raw || null }, c);
     if (a && a.status === 'awaiting_payment') {
       await update('appointments', a.id, { status: 'cancelled', payment_status: 'failed', cancelled_by: 'system', cancellation_reason: 'Payment failed', updated_at: new Date() }, c);
-      await notify(c, a.p_user_id, 'Payment failed', 'Your payment was not completed, so the online visit was not booked. You can book again.', 'appointment');
+      await notify(c, a.p_user_id, 'Payment failed', 'Your payment was not completed, so the visit was not booked. You can book again.', 'appointment');
     }
     return { payment: failed, changed: true };
   }
@@ -223,8 +223,8 @@ async function applyAppointmentPayment(c, p, outcome, info) {
   if (active) {
     const status = settings.AUTO_CONFIRM_APPOINTMENTS ? 'confirmed' : 'pending';
     await update('appointments', a.id, { status, payment_status: 'paid', payment_expires_at: null, updated_at: new Date() }, c);
-    await notify(c, a.d_user_id, 'New appointment', `${a.p_name} booked an online visit on ${when} (${a.reference_number}). Paid online.`, 'appointment');
-    await notify(c, a.p_user_id, 'Payment received', `Your online visit with Dr. ${a.d_name} on ${when} is booked (${a.reference_number}). The meeting link is in your appointments.`, 'appointment');
+    await notify(c, a.d_user_id, 'New appointment', `${a.p_name} booked a visit on ${when} (${a.reference_number}). Paid online.`, 'appointment');
+    await notify(c, a.p_user_id, 'Payment received', `Your visit with Dr. ${a.d_name} on ${when} is booked (${a.reference_number}).${a.consultation_type === 'online' ? ' The meeting link is in your appointments.' : ''}`, 'appointment');
     await logActivity(c, a.p_user_id, 'appointment_paid', 'appointment', a.id, `${a.p_name} paid for ${a.reference_number}`);
   } else {
     await update('appointments', a.id, { payment_status: 'refund_due', updated_at: new Date() }, c);
