@@ -97,12 +97,13 @@ async function checkoutForSubscription({ doctor, user, plan, baseUrl }) {
   return publicPayment(payment, url);
 }
 
-/** دفع كشف أونلاين: المبلغ = سعر الكشف وقت الحجز (رسوم المنصة جزء منه). بيرجّع { reference, amount, checkout_url, expires_at } */
+/** دفع كشف: المبلغ = سعر الكشف وقت الحجز (رسوم المنصة جزء منه). بيرجّع { reference, amount, checkout_url, expires_at } */
 async function checkoutForAppointment({ appt, user, baseUrl }) {
   const cents = toCents(appt.fee_at_booking);
   if (!(cents > 0)) throw new HttpError(400, 'This appointment does not need an online payment');
   const payment = await createPayment(undefined, { user, doctor: { id: appt.doctor_id }, purpose: 'appointment', amountCents: cents, appointmentId: appt.id });
-  const url = await startCheckout(payment, { user, baseUrl, itemName: `Clinika online consultation ${appt.reference_number || ''}`.trim() });
+  const kind = appt.consultation_type === 'online' ? 'online consultation' : 'clinic consultation';
+  const url = await startCheckout(payment, { user, baseUrl, itemName: `Clinika ${kind} ${appt.reference_number || ''}`.trim() });
   return { ...publicPayment(payment, url), expires_at: appt.payment_expires_at };
 }
 

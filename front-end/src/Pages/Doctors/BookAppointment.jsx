@@ -27,6 +27,7 @@ import { useAuth } from "../../context/AuthContext";
 import BookingAccessNotice from "../../Components/Booking/BookingAccessNotice";
 import BookingDoctorCard from "../../Components/Booking/BookingDoctorCard";
 import { goToCheckout } from "../../utils/billing";
+import { useBillingPlans } from "../../hooks/useBilling";
 
 const formatLocalDate = (date) => {
   const year = date.getFullYear();
@@ -62,6 +63,7 @@ export default function BookAppointment() {
 
   const doctorQuery = useDoctor(id);
   const availabilityQuery = useDoctorAvailability(id);
+  const billingPlansQuery = useBillingPlans();
 
   // Doctor data received from DoctorProfile or fallback to query
   const passedDoctor = location.state?.doctor;
@@ -179,6 +181,14 @@ export default function BookAppointment() {
     ? [roomText, activeClinic.name, activeClinic.address || activeClinic.city].filter(Boolean).join(", ")
     : "Clinic details will appear once the doctor adds them";
   const isOnline = modality === "video";
+  const onlinePaymentRequired = billingPlansQuery.data?.online_payment_required ?? true;
+  const prepayInPerson = billingPlansQuery.data
+    ? Boolean(billingPlansQuery.data.prepay_in_person)
+    : true;
+  const requiresOnlinePayment =
+    onlinePaymentRequired &&
+    (isOnline || prepayInPerson) &&
+    Number(totalDue) > 0;
 
   const formattedDate = selectedDate
     ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString("en-US", {
@@ -245,13 +255,18 @@ export default function BookAppointment() {
         clinic_id: Number(clinicId),
       });
 
-      // Online visits are paid first: the slot is held for a few minutes and the patient is sent to the payment page.
+      // Paid visits are held briefly while the patient completes online checkout.
       if (booked?.payment?.checkout_url) {
         setRedirecting(true);
         showToast({ type: "success", title: "Slot reserved", message: "Redirecting you to the secure payment page..." });
         if (goToCheckout(booked.payment.checkout_url)) return;
         setRedirecting(false);
         setError("We could not open the payment page. Open My Appointments and press Pay now to finish booking.");
+        return;
+      }
+
+      if (booked?.status === "awaiting_payment") {
+        setError("Slot reserved, but the payment link was unavailable. Open My Appointments and press Pay now to finish booking.");
         return;
       }
 
@@ -609,7 +624,7 @@ export default function BookAppointment() {
 
                 <div className="summary-row">
                   <span>Payment Mode</span>
-                  <strong>{isOnline ? "Pay online now" : "Payment at the clinic"}</strong>
+                  <strong>{requiresOnlinePayment ? "Pay online now" : "Payment at the clinic"}</strong>
                 </div>
 
                 <div className="summary-divider"></div>
@@ -635,7 +650,7 @@ export default function BookAppointment() {
                 onClick={handleConfirm}
                 disabled={!doctor || loading || authLoading || redirecting}
               >
-                {authLoading ? "Checking account..." : redirecting ? "Redirecting to payment..." : loading ? "Booking..." : isOnline ? `Pay ${totalDue} EGP & Book` : "Confirm Appointment"}
+                {authLoading ? "Checking account..." : redirecting ? "Redirecting to payment..." : loading ? "Booking..." : requiresOnlinePayment ? `Pay ${totalDue} EGP & Book` : "Confirm Appointment"}
                 <ArrowRight size={16} />
               </button>
               {showAccessNotice && <BookingAccessNotice />}

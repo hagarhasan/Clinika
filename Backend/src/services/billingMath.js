@@ -40,6 +40,8 @@ function listPlans() {
   return {
     currency: settings.PAYMENT_CURRENCY,
     commission_percent: settings.PLATFORM_COMMISSION_PERCENT,
+    online_payment_required: settings.ONLINE_PAYMENT_REQUIRED,
+    prepay_in_person: settings.PREPAY_IN_PERSON,
     plans: [
       { id: 'weekly', type: 'subscription', price: planPrice('weekly'), days: PLAN_DAYS.weekly },
       { id: 'monthly', type: 'subscription', price: planPrice('monthly'), days: PLAN_DAYS.monthly },

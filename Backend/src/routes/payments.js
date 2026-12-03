@@ -62,7 +62,7 @@ router.get('/mock/checkout/:reference', mockOnly, ah(async (req, res) => {
   if (!REF_RE.test(req.params.reference)) throw new HttpError(404, 'Payment not found');
   const p = await one('SELECT reference, purpose, plan, amount_cents, currency, status FROM payments WHERE reference = $1', [req.params.reference]);
   if (!p) throw new HttpError(404, 'Payment not found');
-  const what = p.purpose === 'subscription' ? `${p.plan} subscription` : p.purpose === 'appointment' ? 'online consultation' : 'commission dues';
+  const what = p.purpose === 'subscription' ? `${p.plan} subscription` : p.purpose === 'appointment' ? 'consultation booking' : 'commission dues';
   res.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clinika test payment</title>
 <style>body{font-family:system-ui,sans-serif;max-width:420px;margin:60px auto;padding:0 16px;color:#1f2937}

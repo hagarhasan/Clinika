@@ -762,7 +762,7 @@ export default function DoctorProfile() {
               {/* Booking Note */}
               <div className="profile-booking-note">
                 <ShieldCheck size={13} />
-                Instant confirmation • No payment required
+                Secure online booking • Free cancellation up to 2h before
               </div>
 
               <p className="profile-booking-fee">
