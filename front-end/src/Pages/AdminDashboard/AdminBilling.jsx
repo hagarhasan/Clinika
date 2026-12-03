@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getErrorMessage } from '../../api/adminApi';
-import { getAdminBillingOverview, settleLedgerEntry } from '../../api/billingApi';
+import { getAdminBillingOverview, markRefunded, settleLedgerEntry } from '../../api/billingApi';
 import { Banner, Modal, Pager, showingRange } from './adminUi';
 import useServerList from './useServerList';
 import { formatDay, formatMoney, planLabel } from '../../utils/billing';
@@ -171,7 +171,7 @@ function Refunds({ setBanner }) {
   const markDone = async (id) => {
     setBusyId(id);
     try {
-      await adminApi.patch(`/admin/billing/appointments/${id}/refunded`);
+      await markRefunded(id);
       setReloadKey((n) => n + 1);
       queryClient.invalidateQueries({ queryKey: ['billing'] });
       setBanner({ type: 'success', text: 'Refund marked as done.' });

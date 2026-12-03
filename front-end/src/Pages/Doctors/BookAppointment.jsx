@@ -89,7 +89,8 @@ export default function BookAppointment() {
   // رسوم المنصة بتتضاف فوق سعر الكشف: 0 لو الدكتور مشترك، ونسبة (20%) لو على نظام العمولة
   const feePercent = Number(doctor?.platform_fee_percent ?? 0);
   const platformFee = Math.round(Number(doctorPrice) * feePercent) / 100;
-  const totalDue = Number(doctorPrice) + platformFee;
+  const doctorShare = Number(doctorPrice) - platformFee;
+  const totalDue = Number(doctorPrice); // المريض بيدفع السعر المعروض، والرسوم جزء منه
   const doctorImage = doctor?.image || doctor?.photo_url || "";
   const offersOnline = doctor?.offers_online !== false;
 
@@ -592,7 +593,12 @@ export default function BookAppointment() {
               </div>
 
               <div className="summary-row">
-                <span>Clinika Service Fee{feePercent > 0 ? ` (${feePercent}%)` : ""}</span>
+                <span>Doctor's share</span>
+                <strong>{doctorShare} EGP</strong>
+              </div>
+
+              <div className="summary-row">
+                <span>Clinika Service Fee{feePercent > 0 ? ` (${feePercent}%, included)` : ""}</span>
                 <strong className={platformFee > 0 ? "" : "summary-green"}>
                   {platformFee > 0 ? `${platformFee} EGP` : "0 EGP"}
                 </strong>

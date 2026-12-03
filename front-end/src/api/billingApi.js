@@ -41,6 +41,7 @@ export const getEarnings = (params, signal) => request('/billing/earnings', { pa
 
 // ---- Admin -----------------------------------------------------------------
 export const getAdminBillingOverview = (signal) => request('/admin/billing/overview', { signal }).then((r) => r.data);
+export const markRefunded = (appointmentId) => request(`/admin/billing/appointments/${appointmentId}/refunded`, { method: 'PATCH' }).then((r) => r.data);
 export const settleLedgerEntry = (id) => request(`/admin/billing/ledger/${id}/settle`, { method: 'PATCH' }).then((r) => r.data);
 /** Manual subscription (bank transfer / InstaPay). plan: 'weekly' | 'monthly' */
 export const grantSubscription = (doctorId, plan, note) =>

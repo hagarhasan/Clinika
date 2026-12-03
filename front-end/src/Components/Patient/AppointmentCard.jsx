@@ -85,7 +85,7 @@ export default function AppointmentCard({ appointment, onChanged, onCancelled })
             {appointment.fee_at_booking !== null && (
               <li>
                 <span className="material-symbols-outlined" aria-hidden="true">payments</span>
-                {appointment.total_amount ?? appointment.fee_at_booking} EGP
+                {appointment.fee_at_booking} EGP
               </li>
             )}
           </ul>
@@ -117,7 +117,7 @@ export default function AppointmentCard({ appointment, onChanged, onCancelled })
         )}
         {awaitingPayment && (
           <button type="button" className="cl-pd-btn cl-pd-btn--primary" disabled={paying} onClick={handlePay}>
-            {paying ? 'Opening payment…' : `Pay ${appointment.total_amount ?? appointment.fee_at_booking ?? ''} EGP now`}
+            {paying ? 'Opening payment…' : `Pay ${appointment.fee_at_booking ?? ''} EGP now`}
           </button>
         )}
         {RESCHEDULABLE.includes(status) && (

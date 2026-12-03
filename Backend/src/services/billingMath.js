@@ -10,11 +10,11 @@ const planPrice = (plan) => ({ weekly: settings.SUBSCRIPTION_WEEKLY_PRICE, month
 /** المبلغ بالقروش (cents) — الأرقام الصحيحة بس لتفادي أخطاء الكسور */
 const toCents = (egp) => Math.round(Number(egp) * 100);
 
-/** رسوم المنصة بتتضاف فوق سعر الكشف (المريض بيدفع السعر + الرسوم) والدكتور بياخد سعره كامل. التقريب بالقروش. */
+/** رسوم المنصة بتتخصم من سعر الكشف (المريض بيدفع السعر المعروض بس): الدكتور بياخد السعر - الرسوم. التقريب بالقروش. */
 function commissionFor(fee, ratePercent) {
   const feeCents = toCents(fee || 0);
   const commissionCents = Math.round((feeCents * Number(ratePercent || 0)) / 100);
-  return { platform_fee: commissionCents / 100, doctor_net: feeCents / 100 };
+  return { platform_fee: commissionCents / 100, doctor_net: (feeCents - commissionCents) / 100 };
 }
 
 /** الدكتور "شغال" لو خطته نسبة، أو اشتراكه لسه ساري */
