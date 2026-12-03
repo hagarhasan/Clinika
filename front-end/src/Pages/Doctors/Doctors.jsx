@@ -71,7 +71,7 @@ export default function Doctors() {
         ? "fee"
         : sortBy === "Most Experienced"
           ? "experience"
-        : "recommended",
+          : "recommended",
   });
 
   const doctorsData = (doctorsQuery.data?.data || [])
@@ -109,6 +109,8 @@ export default function Doctors() {
         availability: doctorAvailability,
         time: nextAvailable?.start_time ? formatTime(nextAvailable.start_time) : "Not available",
         gender: doctor.gender || "",
+        offers_online: doctor.offers_online === true,
+        accepting_new_patients: doctor.accepting_new_patients !== false,
         image: doctor.photo_url || "",
         clinicId: doctor.clinic?.id || nextAvailable?.clinic_id || null,
         appointmentDate: nextAvailable?.appointment_date || "",
@@ -135,23 +137,23 @@ export default function Doctors() {
     || doctor.specialty.toLowerCase().includes(searchText)
     || doctor.clinic.toLowerCase().includes(searchText)
   ) && (
-    location === "All Locations" || doctor.location === location
-  ) && (
-    specialty === "All Specialties" || doctor.category === specialty
-  ) && (
-    selectedSpecialties.length === 0 || selectedSpecialties.includes(doctor.category)
-  ) && (
-    selectedLocations.length === 0 || selectedLocations.includes(doctor.location)
-  ) && (
-    feeFilter === "all"
-    || (feeFilter === "under500" && doctor.fee < 500)
-    || (feeFilter === "500-800" && doctor.fee >= 500 && doctor.fee <= 800)
-    || (feeFilter === "800plus" && doctor.fee > 800)
-  ) && (
-    availability === "Anytime" || doctor.availability === availability
-  ) && (
-    gender === "All" || doctor.gender.toLowerCase() === gender.toLowerCase()
-  ));
+      location === "All Locations" || doctor.location === location
+    ) && (
+      specialty === "All Specialties" || doctor.category === specialty
+    ) && (
+      selectedSpecialties.length === 0 || selectedSpecialties.includes(doctor.category)
+    ) && (
+      selectedLocations.length === 0 || selectedLocations.includes(doctor.location)
+    ) && (
+      feeFilter === "all"
+      || (feeFilter === "under500" && doctor.fee < 500)
+      || (feeFilter === "500-800" && doctor.fee >= 500 && doctor.fee <= 800)
+      || (feeFilter === "800plus" && doctor.fee > 800)
+    ) && (
+      availability === "Anytime" || doctor.availability === availability
+    ) && (
+      gender === "All" || doctor.gender.toLowerCase() === gender.toLowerCase()
+    ));
 
   const sortedDoctors = [...filteredDoctors].sort((a, b) => {
     if (sortBy === "Highest Rated") return (b.rating ?? 0) - (a.rating ?? 0);
