@@ -21,7 +21,7 @@ router.get('/plans', (_req, res) => res.json(listPlans()));
 router.get('/me', currentDoctor, ah(async (req, res) => {
   const d = req.doctor;
   const due = await one(`SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total FROM doctor_ledger WHERE doctor_id = $1 AND status = 'due'`, [d.id]);
-  const last = await dbq('SELECT * FROM payments WHERE doctor_id = $1 ORDER BY created_at DESC, id DESC LIMIT 5', [d.id]);
+  const last = await dbq(`SELECT * FROM payments WHERE doctor_id = $1 AND purpose IN ('subscription', 'dues') ORDER BY created_at DESC, id DESC LIMIT 5`, [d.id]);
   // عملية دفع لسه مفتوحة (آخر ساعة) عشان الدكتور يكمّلها من غير ما يبدأ من الأول
   const open = last.find((p) => p.status === 'pending' && p.checkout_url && Date.now() - new Date(p.created_at).getTime() < 3600000);
   res.json({
@@ -68,9 +68,9 @@ router.get('/payments', currentDoctor, ah(async (req, res) => {
   const limit = q.int('limit', { def: 20, ge: 1, le: 100 });
   const offset = q.int('offset', { def: 0, ge: 0 });
   q.done();
-  const total = await one('SELECT COUNT(*) AS n FROM payments WHERE doctor_id = $1', [req.doctor.id]);
+  const total = await one(`SELECT COUNT(*) AS n FROM payments WHERE doctor_id = $1 AND purpose IN ('subscription', 'dues')`, [req.doctor.id]);
   res.set('X-Total-Count', String(total.n));
-  const rows = await dbq(`SELECT * FROM payments WHERE doctor_id = $1 ORDER BY created_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}`, [req.doctor.id]);
+  const rows = await dbq(`SELECT * FROM payments WHERE doctor_id = $1 AND purpose IN ('subscription', 'dues') ORDER BY created_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}`, [req.doctor.id]);
   res.json(rows.map((p) => publicPayment(p, p.status === 'pending' ? undefined : null)));
 }));
 
