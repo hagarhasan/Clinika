@@ -1,15 +1,16 @@
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
-import { API_BASE_URL, TOKEN_KEY } from "../../api/adminApi";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
+import { formatName } from "../../utils/format";
 
 import {
   Stethoscope,
   BadgeCheck,
-  Star,
   ShieldCheck,
+  ShieldAlert,
   LockKeyhole,
   CalendarCheck,
   Mail,
@@ -27,7 +28,9 @@ import "./Login.css";
 
 
 export default function Login() {
-const [error, setError] = useState("");
+  const [error, setError] = useState("");
+  const { login, logout } = useAuth();
+  const { showToast } = useToast();
   const [role, setRole] = useState("patient");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -38,9 +41,8 @@ const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
-  // Real login: the server checks the password and tells us the account role.
-  // The role buttons above are only a hint - the account's own role decides the dashboard
-  // (this is also how an admin signs in).
+  // Standard user login: patients & doctors.
+  // Admin accounts are strictly segregated and must authenticate via /admin-login.
   
 const handleLogin = async (e) => {
   e.preventDefault();
@@ -48,36 +50,60 @@ const handleLogin = async (e) => {
   setSubmitting(true);
 
   try {
-    const { data } = await axios.post(`${API_BASE_URL}/auth/login`, {
+    const user = await login({
       email: email.trim(),
       password,
       remember_me: rememberMe,
     });
+    const actualRole = user?.role || "patient";
 
-    localStorage.setItem(TOKEN_KEY, data.access_token);
+    // Strictly disallow Admin accounts from logging in on the standard user login page
+    if (actualRole === "admin") {
+      logout();
+      setError("admin_restricted");
+      setSubmitting(false);
+      return;
+    }
 
-    const role = data.user?.role;
+    // Validate selected tab vs account role
+    if (role === "doctor" && actualRole !== "doctor") {
+      setError(
+        "This account is registered as a Patient. Please switch to the Patient tab to sign in."
+      );
+      setSubmitting(false);
+      return;
+    }
+    if (role === "patient" && actualRole !== "patient") {
+      setError(
+        "This account is registered as a Doctor. Please switch to the Doctor tab to sign in."
+      );
+      setSubmitting(false);
+      return;
+    }
+
+    // Strip titles like DR., Dr., Doctor, Prof. from user name
+    const rawName =
+      user?.full_name ||
+      `${user?.first_name || ""} ${user?.last_name || ""}`.trim();
+    const cleanName = formatName(rawName) || "Clinika User";
+    showToast({ type: "success", title: "Welcome Back!", message: `Signed in successfully as ${cleanName}.` });
 
     navigate(
-      role === "patient"
+      actualRole === "patient"
         ? "/patient-dashboard"
-        : role === "doctor"
-        ? "/doctor-dashboard"
-        : "/admin-dashboard",
+        : "/doctor-dashboard",
       { replace: true }
     );
-
   } catch (err) {
-    const detail = err?.response?.data?.detail;
-
-    setError(
-      !err?.response
-        ? "Cannot reach the server. Check your connection and try again."
-        : typeof detail === "string"
-        ? detail
-        : "Could not sign in. Please check your email and password."
-    );
-
+    if (err?.status === 0 || (!err?.status && err?.message?.includes("reach"))) {
+      setError("Cannot reach the server. Check your connection and try again.");
+      return;
+    }
+    if (err?.status === 401) {
+      setError(err.message || "Invalid email or password.");
+      return;
+    }
+    setError(err?.message || "Could not sign in. Please check your email and password.");
   } finally {
     setSubmitting(false);
   }
@@ -102,10 +128,12 @@ const handleLogin = async (e) => {
         <title>Login | Clinika</title>
       </Helmet>
 
-      <main className="clinika-login">
+      <main className="clinika-login container-fluid min-vh-100 d-flex flex-column">
+        <div className="container-xxl flex-grow-1 d-flex flex-column">
+          <div className="row align-items-center justify-content-center g-4 g-xl-5 flex-grow-1">
 
         {/* LEFT SIDE */}
-        <section className="clinika-login-left">
+        <section className="clinika-login-left col-12 col-lg-5">
           <Link to="/" className="clinika-back-home">
             <ArrowLeft size={16} />
             <span>Back to Home</span>
@@ -148,10 +176,6 @@ const handleLogin = async (e) => {
                 </p>
               </div>
 
-              <div className="clinika-rating">
-                <Star size={12} fill="currentColor" />
-                <span>4.9</span>
-              </div>
             </div>
 
             <p className="clinika-doctor-quote">
@@ -200,8 +224,8 @@ const handleLogin = async (e) => {
         </section>
 
         {/* RIGHT SIDE */}
-        <section className="clinika-login-right">
-          <div className="clinika-login-card">
+        <section className="clinika-login-right col-12 col-lg-6">
+          <div className="clinika-login-card card border-0 shadow-sm">
 
             {/* HEADER */}
             <div className="clinika-card-header">
@@ -221,15 +245,15 @@ const handleLogin = async (e) => {
 
             {/* ROLE SELECTOR */}
             <div className="clinika-role-section">
-              <label className="clinika-section-label">
+              <p className="clinika-section-label">
                 Select Account Role
-              </label>
+              </p>
 
               <div className="clinika-role-switch">
                 <button
                   type="button"
                   className={
-                    role === "patient" ? "clinika-role-active" : ""
+                    role === "patient" ? "clinika-role-active btn" : "btn"
                   }
                   onClick={() => setRole("patient")}
                 >
@@ -240,7 +264,7 @@ const handleLogin = async (e) => {
                 <button
                   type="button"
                   className={
-                    role === "doctor" ? "clinika-role-active" : ""
+                    role === "doctor" ? "clinika-role-active btn" : "btn"
                   }
                   onClick={() => setRole("doctor")}
                 >
@@ -275,11 +299,14 @@ const handleLogin = async (e) => {
                   <span>Institutional or personal</span>
                 </div>
 
-                <div className="clinika-input-box">
-                  <Mail size={16} />
+                <div className="clinika-input-box input-group">
+                  <span className="input-group-text">
+                    <Mail size={17} />
+                  </span>
 
                   <input
                     id="clinika-email"
+                    className="form-control"
                     type="email"
                     placeholder="Enter your email address"
                     value={email}
@@ -301,11 +328,14 @@ const handleLogin = async (e) => {
                   </Link>
                 </div>
 
-                <div className="clinika-input-box">
-                  <KeyRound size={16} />
+                <div className="clinika-input-box input-group">
+                  <span className="input-group-text">
+                    <KeyRound size={17} />
+                  </span>
 
                   <input
                     id="clinika-password"
+                    className="form-control"
                     type={showPassword ? "text" : "password"}
                     placeholder="Enter your security password"
                     value={password}
@@ -315,8 +345,10 @@ const handleLogin = async (e) => {
 
                   <button
                     type="button"
-                    className="clinika-password-button"
+                    className="clinika-password-button btn"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
                   >
                     {showPassword ? (
                       <>
@@ -334,34 +366,43 @@ const handleLogin = async (e) => {
               </div>
 
               {/* REMEMBER ME */}
-              <label className="clinika-remember">
+              <label className="clinika-remember form-check">
                 <input
                   type="checkbox"
+                  className="form-check-input"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                 />
 
-                <span>Remember this device for 30 days</span>
+                <span className="form-check-label">Remember this device for 30 days</span>
               </label>
 
-              {error && (
-                <p
-                  role="alert"
-                  style={{
-                    margin: "0 0 12px",
-                    color: "#b91c1c",
-                    fontSize: "14px",
-                    fontWeight: 500,
-                  }}
-                >
+              {error === "admin_restricted" ? (
+                <div className="login-error alert alert-warning d-flex flex-column gap-2" role="alert">
+                  <div className="d-flex align-items-center gap-2">
+                    <ShieldAlert size={18} className="text-warning flex-shrink-0" />
+                    <strong>Administrator Portal Required</strong>
+                  </div>
+                  <p className="mb-0 small">
+                    Admin accounts cannot sign in through this patient/doctor login page. Please access the dedicated Administrator Portal.
+                  </p>
+                  <Link
+                    to="/admin-login"
+                    className="btn btn-outline-dark btn-sm align-self-start mt-1 fw-semibold"
+                  >
+                    Go to Admin Portal Login &rarr;
+                  </Link>
+                </div>
+              ) : error ? (
+                <p className="login-error alert alert-danger" role="alert">
                   {error}
                 </p>
-              )}
+              ) : null}
 
               {/* BUTTON */}
               <button
                 type="submit"
-                className="clinika-submit-button"
+                className="clinika-submit-button btn btn-primary"
                 disabled={submitting}
               >
                 <span>
@@ -402,11 +443,25 @@ const handleLogin = async (e) => {
                 <ArrowRight size={12} />
               </Link>
             </div>
+
+            {/* ADMIN ACCESS SWITCH */}
+            <div className="clinika-admin-switch pt-3 mt-3 border-top text-center">
+              <span className="text-muted small me-2">System Administrator?</span>
+              <Link
+                to="/admin-login"
+                className="clinika-admin-switch-link small fw-semibold text-decoration-none"
+              >
+                <ShieldCheck size={14} className="me-1 align-text-bottom text-primary" />
+                Access Admin Portal &rarr;
+              </Link>
+            </div>
           </div>
         </section>
 
+          </div>
+
         {/* PRIVACY NOTICE */}
-        <div className="clinika-privacy-notice">
+        <div className="clinika-privacy-notice alert alert-light mb-3">
           <div className="clinika-privacy-icon">
             <ShieldCheck size={17} />
           </div>
@@ -442,6 +497,7 @@ const handleLogin = async (e) => {
             Privacy &amp; Terms
           </Link>
         </footer>
+        </div>
       </main>
     </>
   );

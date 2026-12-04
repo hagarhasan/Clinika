@@ -1,45 +1,64 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusBadge } from './StateViews';
-import { formatDate, formatTime, getInitials } from './dateFormat';
-import { cancelAppointment, getErrorMessage } from '../../Pages/PatientDashboard/patientApi';
+import Avatar from '../ui/Avatar';
+import { formatDate, formatTime } from '../../utils/format';
+import { useAppointmentActions } from '../../hooks/useAppointments';
+import RescheduleModal from '../appointments/RescheduleModal';
+import ReviewModal from '../appointments/ReviewModal';
+import { getErrorMessage } from '../../api/client';
+import { payForAppointment } from '../../api/appointmentsApi';
+import { goToCheckout } from '../../utils/billing';
 
-const CANCELLABLE = ['pending', 'confirmed'];
+const CANCELLABLE = ['awaiting_payment', 'pending', 'confirmed'];
+const RESCHEDULABLE = ['pending', 'confirmed'];
 
-// onCancelled() runs after the server confirms the cancellation, so the page can reload its list.
-export default function AppointmentCard({ appointment, onCancelled }) {
+// onChanged(message) runs after the server confirms a change (cancel, reschedule, review).
+// `onCancelled` is kept as an alias for older callers.
+export default function AppointmentCard({ appointment, onChanged, onCancelled }) {
   const { id, doctor, status, reason, clinic } = appointment;
+  const notify = onChanged || onCancelled;
+  const { cancel } = useAppointmentActions();
   const [confirming, setConfirming] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [modal, setModal] = useState(null); // 'reschedule' | 'review' | null
+  const [paying, setPaying] = useState(false);
+  const busy = cancel.isPending;
+  const awaitingPayment = status === 'awaiting_payment';
+  const refundDue = appointment.payment_status === 'refund_due';
 
   const isOnline = appointment.consultation_type === 'online';
   const canCancel = CANCELLABLE.includes(status);
   const place = isOnline ? 'Online consultation' : clinic?.name || doctor.clinic_name || 'In-person visit';
 
+  async function handlePay() {
+    setError('');
+    setPaying(true);
+    try {
+      const payment = await payForAppointment(id);
+      if (!goToCheckout(payment?.checkout_url)) throw new Error('The payment link was not returned. Please try again.');
+    } catch (err) {
+      setPaying(false);
+      setError(getErrorMessage(err));
+    }
+  }
+
   async function handleConfirmCancel() {
-    setBusy(true);
     setError('');
     try {
-      await cancelAppointment(id, cancelReason.trim());
+      await cancel.mutateAsync({ id, reason: cancelReason.trim() });
       setConfirming(false);
-      onCancelled(`Your appointment with ${doctor.full_name} was cancelled.`);
+      notify?.(`Your appointment with ${doctor.full_name} was cancelled.`);
     } catch (err) {
       setError(getErrorMessage(err));
-    } finally {
-      setBusy(false);
     }
   }
 
   return (
     <article className="cl-pd-card cl-pd-appt">
       <div className="cl-pd-appt__main">
-        {doctor.photo_url ? (
-          <img className="cl-pd-avatar" src={doctor.photo_url} alt="" />
-        ) : (
-          <span className="cl-pd-avatar" aria-hidden="true">{getInitials(doctor.full_name)}</span>
-        )}
+        <Avatar src={doctor.photo_url} name={doctor.full_name} />
 
         <div className="cl-pd-appt__info">
           <div className="cl-pd-appt__top">
@@ -71,6 +90,14 @@ export default function AppointmentCard({ appointment, onCancelled }) {
             )}
           </ul>
 
+          {awaitingPayment && (
+            <p className="cl-pd-muted" role="status">
+              Waiting for payment. The slot is held for a few minutes
+              {appointment.payment_expires_at ? ` (until ${new Date(appointment.payment_expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}
+              {' '}and is released if you do not pay.
+            </p>
+          )}
+          {refundDue && <p className="cl-pd-muted">Your payment will be refunded.</p>}
           {reason && <p className="cl-pd-muted">Reason: {reason}</p>}
           {status === 'cancelled' && appointment.cancellation_reason && (
             <p className="cl-pd-muted">Cancellation reason: {appointment.cancellation_reason}</p>
@@ -88,6 +115,25 @@ export default function AppointmentCard({ appointment, onCancelled }) {
             Join online
           </a>
         )}
+        {awaitingPayment && (
+          <button type="button" className="cl-pd-btn cl-pd-btn--primary" disabled={paying} onClick={handlePay}>
+            {paying ? 'Opening payment…' : `Pay ${appointment.fee_at_booking ?? ''} EGP now`}
+          </button>
+        )}
+        {RESCHEDULABLE.includes(status) && (
+          <button type="button" className="cl-pd-btn" onClick={() => setModal('reschedule')}>
+            Reschedule
+          </button>
+        )}
+        {status === 'completed' && !appointment.has_review && (
+          <button type="button" className="cl-pd-btn cl-pd-btn--primary" onClick={() => setModal('review')}>
+            Rate doctor
+          </button>
+        )}
+        {status === 'completed' && appointment.has_review && (
+          <span className="cl-pd-muted">Reviewed ✓</span>
+        )}
+        {error && !confirming && <p className="cl-pd-confirm__error" role="alert">{error}</p>}
         {canCancel && !confirming && (
           <button type="button" className="cl-pd-btn cl-pd-btn--danger" onClick={() => setConfirming(true)}>
             Cancel appointment
@@ -115,6 +161,13 @@ export default function AppointmentCard({ appointment, onCancelled }) {
             </button>
           </div>
         </div>
+      )}
+
+      {modal === 'reschedule' && (
+        <RescheduleModal appointment={appointment} onClose={() => setModal(null)} onDone={notify} />
+      )}
+      {modal === 'review' && (
+        <ReviewModal appointment={appointment} onClose={() => setModal(null)} onDone={notify} />
       )}
     </article>
   );

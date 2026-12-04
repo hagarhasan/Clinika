@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import adminApi, { getErrorMessage, totalFrom } from '../../api/adminApi';
-import { useDashboard } from '../../context/DashboardContext';
+import adminApi, { getErrorMessage } from '../../api/adminApi';
+import { useAdminStats } from '../../hooks/useAdmin';
 import { Avatar, Banner, Modal, Pager, showingRange, useDebounced } from './adminUi';
+import { useAdminAllList, useAdminRequest } from './adminQueries';
+import useServerList from './useServerList';
+import PlanBadge from '../../Components/billing/PlanBadge';
+import GrantSubscriptionForm from '../../Components/billing/GrantSubscriptionForm';
+import { planLabel } from '../../utils/billing';
+import { formatName } from '../../utils/format';
 
 // Directory page size. The design needs at least 5 doctors visible at once.
 const PAGE_SIZE = 8;
@@ -22,7 +28,10 @@ const EMPTY_FORM = {
 };
 
 export default function ManageDoctors() {
-  const { stats, refreshDashboard } = useDashboard();
+  const statsQuery = useAdminStats();
+  const rawStats = statsQuery.data || {};
+  const stats = { topSpecialties: Array.isArray(rawStats.top_specialties) ? rawStats.top_specialties : [] };
+  const refreshDashboard = () => statsQuery.refetch();
 
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -30,9 +39,25 @@ export default function ManageDoctors() {
   const debouncedSearch = useDebounced(search.trim());
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [result, setResult] = useState({ key: '', doctors: [], total: 0, error: '' });
-  const [counts, setCounts] = useState({ all: 0, active: 0, pending: 0, inactive: 0, rejected: 0, verified: 0 });
-  const [specialties, setSpecialties] = useState([]);
+  const result = useServerList('/admin/doctors', {
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+    ...(filter !== 'all' && { status: filter }),
+    ...(debouncedSearch && { q: debouncedSearch }),
+  }, reloadKey);
+  const countsQuery = useAdminRequest('/admin/doctors/counts', {}, reloadKey);
+  const counts = {
+    all: 0,
+    active: 0,
+    pending: 0,
+    inactive: 0,
+    rejected: 0,
+    verified: 0,
+    ...(countsQuery.data?.data || {}),
+  };
+  const specialtiesQuery = useAdminRequest('/specialties');
+  const specialties = Array.isArray(specialtiesQuery.data?.data) ? specialtiesQuery.data.data : [];
+  const clinics = useAdminAllList('/clinics', { limit: 100 }).items;
   const [banner, setBanner] = useState(null);
 
   const [modal, setModal] = useState(null); // { type: 'add' | 'review' | 'manage', doctor? }
@@ -40,71 +65,9 @@ export default function ManageDoctors() {
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [rejectReason, setRejectReason] = useState('');
-  const [clinics, setClinics] = useState([]);
   const [editForm, setEditForm] = useState({});
 
-  const requestKey = `${page}|${filter}|${debouncedSearch}|${reloadKey}`;
-  const loading = result.key !== requestKey;
   const reload = useCallback(() => setReloadKey((n) => n + 1), []);
-
-  // Doctors list (server side filter, search and pagination)
-  useEffect(() => {
-    let ignore = false;
-    adminApi
-      .get('/admin/doctors', {
-        params: {
-          limit: PAGE_SIZE,
-          offset: (page - 1) * PAGE_SIZE,
-          ...(filter !== 'all' && { status: filter }),
-          ...(debouncedSearch && { q: debouncedSearch }),
-        },
-      })
-      .then((res) => {
-        if (!ignore) setResult({ key: requestKey, doctors: res.data, total: totalFrom(res, res.data.length), error: '' });
-      })
-      .catch((err) => {
-        if (!ignore) setResult({ key: requestKey, doctors: [], total: 0, error: getErrorMessage(err, 'Could not load doctors.') });
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [page, filter, debouncedSearch, requestKey]);
-
-  // Tab counts + verified count
-  useEffect(() => {
-    let ignore = false;
-    adminApi
-      .get('/admin/doctors/counts')
-      .then((res) => !ignore && setCounts((prev) => ({ ...prev, ...res.data })))
-      .catch(() => {});
-    return () => {
-      ignore = true;
-    };
-  }, [reloadKey]);
-
-  // Specialties for the "Add doctor" form
-  useEffect(() => {
-    let ignore = false;
-    adminApi
-      .get('/specialties')
-      .then((res) => !ignore && setSpecialties(res.data))
-      .catch(() => {});
-    return () => {
-      ignore = true;
-    };
-  }, []);
-
-  // Clinics for the "Edit doctor" form
-  useEffect(() => {
-    let ignore = false;
-    adminApi
-      .get('/clinics', { params: { limit: 100 } })
-      .then((res) => !ignore && setClinics(res.data))
-      .catch(() => {});
-    return () => {
-      ignore = true;
-    };
-  }, []);
 
   const notify = (type, text) => setBanner({ type, text });
 
@@ -163,13 +126,13 @@ export default function ManageDoctors() {
           action,
           ...(action === 'reject' && rejectReason.trim() && { reason: rejectReason.trim() }),
         }),
-      action === 'approve' ? `Dr. ${doctor.full_name} was approved.` : `Dr. ${doctor.full_name} was rejected.`
+      action === 'approve' ? `Dr. ${formatName(doctor.full_name)} was approved.` : `Dr. ${formatName(doctor.full_name)} was rejected.`
     );
 
   const handleActive = (doctor, isActive) =>
     run(
       () => adminApi.patch(`/admin/users/${doctor.user_id}/status`, { is_active: isActive }),
-      `Dr. ${doctor.full_name} is now ${isActive ? 'active' : 'inactive'}.`
+      `Dr. ${formatName(doctor.full_name)} is now ${isActive ? 'active' : 'inactive'}.`
     );
 
   const handleVerify = (doctor) =>
@@ -202,13 +165,13 @@ export default function ManageDoctors() {
           consultation_fee: Number(editForm.consultation_fee || 0),
           bio: editForm.bio.trim() || null,
         }),
-      `Dr. ${modal.doctor.full_name} was updated.`
+      `Dr. ${formatName(modal.doctor.full_name)} was updated.`
     );
   };
 
   // Backend DELETE deactivates the doctor and the account (nothing is erased).
   const handleRemove = (doctor) =>
-    run(() => adminApi.delete(`/doctors/${doctor.id}`), `Dr. ${doctor.full_name} was removed from the directory (account deactivated).`);
+    run(() => adminApi.delete(`/doctors/${doctor.id}`), `Dr. ${formatName(doctor.full_name)} was removed from the directory (account deactivated).`);
 
   async function handleExport() {
     try {
@@ -229,7 +192,8 @@ export default function ManageDoctors() {
     }
   }
 
-  const { doctors, total, error } = result;
+  const { items: doctors, total, error } = result;
+  const loading = result.loading;
   const [from, to] = showingRange(page, PAGE_SIZE, total, doctors.length);
   const verifiedPct = counts.active ? Math.min(100, Math.round((counts.verified / counts.active) * 100)) : 0;
   const activePct = counts.all ? Math.round((counts.active / counts.all) * 1000) / 10 : 0;
@@ -336,6 +300,7 @@ export default function ManageDoctors() {
                 <th>Specialty</th>
                 <th>Contact Email</th>
                 <th>Experience</th>
+                <th>Plan</th>
                 <th>System Status</th>
                 <th className="is-right">Actions</th>
               </tr>
@@ -348,7 +313,7 @@ export default function ManageDoctors() {
                       <Avatar name={doctor.full_name} src={doctor.photo_url} />
                       <div>
                         <strong>
-                          Dr. {doctor.full_name}
+                          Dr. {formatName(doctor.full_name)}
                           {doctor.is_verified && (
                             <span className="material-symbols-outlined cl-ad-verified" title="Verified" aria-label="Verified">verified</span>
                           )}
@@ -369,6 +334,7 @@ export default function ManageDoctors() {
                     <span className="cl-ad-cell-title">{doctor.years_of_experience} {doctor.years_of_experience === 1 ? 'year' : 'years'}</span>
                     <span className="cl-ad-cell-sub">EGP {Number(doctor.consultation_fee).toLocaleString()} / visit</span>
                   </td>
+                  <td><PlanBadge billing={doctor.billing} /></td>
                   <td>
                     <span className={`cl-ad-pill cl-ad-pill--${doctor.status}`}>{STATUS_LABEL[doctor.status] ?? doctor.status}</span>
                   </td>
@@ -381,7 +347,7 @@ export default function ManageDoctors() {
                         <button type="button" className="cl-ad-link-btn cl-ad-link-btn--green" onClick={() => setModal({ type: 'manage', doctor })}>Reactivate</button>
                       )}
                       {doctor.status === 'active' && (
-                        <button type="button" className="cl-ad-icon-btn" aria-label={`Manage Dr. ${doctor.full_name}`} onClick={() => setModal({ type: 'manage', doctor })}>
+                        <button type="button" className="cl-ad-icon-btn" aria-label={`Manage Dr. ${formatName(doctor.full_name)}`} onClick={() => setModal({ type: 'manage', doctor })}>
                           <span className="material-symbols-outlined" aria-hidden="true">edit</span>
                         </button>
                       )}
@@ -530,12 +496,16 @@ export default function ManageDoctors() {
       )}
 
       {modal?.type === 'review' && (
-        <Modal title={`Review Dr. ${modal.doctor.full_name}`} subtitle="Approving lets the doctor sign in. They are notified by email either way." onClose={closeModal}>
+        <Modal title={`Review Dr. ${formatName(modal.doctor.full_name)}`} subtitle="Approving lets the doctor sign in. They are notified by email either way." onClose={closeModal}>
           <dl className="cl-ad-detail">
             <div><dt>Specialty</dt><dd>{modal.doctor.specialty?.name || '—'}</dd></div>
             <div><dt>License</dt><dd>{modal.doctor.license_number || '—'}</dd></div>
             <div><dt>Email</dt><dd>{modal.doctor.email}</dd></div>
             <div><dt>Experience</dt><dd>{modal.doctor.years_of_experience} years</dd></div>
+            <div><dt>Plan</dt><dd>{modal.doctor.billing ? <PlanBadge billing={modal.doctor.billing} /> : '—'}</dd></div>
+            {modal.doctor.billing && modal.doctor.billing.plan !== 'commission' && !modal.doctor.billing.billing_active && (
+              <div className="is-wide"><dt>Payment</dt><dd>The {planLabel(modal.doctor.billing.plan).toLowerCase()} subscription is not paid yet. The doctor stays hidden from patients until it is paid or you grant it manually.</dd></div>
+            )}
             {modal.doctor.bio && <div className="is-wide"><dt>Bio</dt><dd>{modal.doctor.bio}</dd></div>}
             {modal.doctor.rejection_reason && <div className="is-wide"><dt>Previous rejection reason</dt><dd>{modal.doctor.rejection_reason}</dd></div>}
           </dl>
@@ -553,7 +523,7 @@ export default function ManageDoctors() {
       )}
 
       {modal?.type === 'edit' && (
-        <Modal title={`Edit Dr. ${modal.doctor.full_name}`} onClose={closeModal}>
+        <Modal title={`Edit Dr. ${formatName(modal.doctor.full_name)}`} onClose={closeModal}>
           <form className="cl-pd-form" onSubmit={handleEdit}>
             <div className="cl-pd-field">
               <label htmlFor="ed-spec">Specialty</label>
@@ -583,7 +553,19 @@ export default function ManageDoctors() {
       )}
 
       {modal?.type === 'manage' && (
-        <Modal title={`Dr. ${modal.doctor.full_name}`} subtitle={`${modal.doctor.specialty?.name || 'Doctor'} • ${modal.doctor.email}`} onClose={closeModal}>
+        <Modal title={`Dr. ${formatName(modal.doctor.full_name)}`} subtitle={`${modal.doctor.specialty?.name || 'Doctor'} • ${modal.doctor.email}`} onClose={closeModal}>
+          {modal.doctor.billing && (
+            <p style={{ margin: '0 0 0.5rem' }}>Current plan: <PlanBadge billing={modal.doctor.billing} /></p>
+          )}
+          <GrantSubscriptionForm
+            busy={busy}
+            onGrant={(plan, note) =>
+              run(
+                () => adminApi.post(`/admin/doctors/${modal.doctor.id}/subscription`, { plan, ...(note ? { note } : {}) }),
+                `${planLabel(plan)} subscription granted to Dr. ${formatName(modal.doctor.full_name)}.`
+              )
+            }
+          />
           {formError && <p className="cl-ad-error" role="alert">{formError}</p>}
           <div className="cl-ad-modal__actions">
             <button type="button" className="cl-pd-btn" onClick={closeModal} disabled={busy}>Close</button>

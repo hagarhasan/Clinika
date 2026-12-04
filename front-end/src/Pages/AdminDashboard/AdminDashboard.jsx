@@ -1,20 +1,31 @@
 import { Helmet } from 'react-helmet-async';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import logoImg from '../../assets/clinika-logo.png';
-import { clearSession } from '../../api/adminApi';
-import { DashboardProvider, useDashboard } from '../../context/DashboardContext';
-import '../PatientDashboard/patient-dashboard.css';
+import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { getAdminActivity, getAdminStats } from '../../api/adminApi';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { useAdminStats } from '../../hooks/useAdmin';
+import { useUnreadCount } from '../../hooks/useNotifications';
+import { queryKeys } from '../../hooks/queryKeys';
+import DashboardLayout from '../../Components/Dashboard/DashboardLayout';
+import { dashboardNavConfig } from '../../Components/Dashboard/navConfig';
+import {
+  ADMIN_CACHE_TIME,
+  ADMIN_GC_TIME,
+  prefetchAdminAllList,
+  prefetchAdminRequest,
+} from './adminQueries';
+import { prefetchServerListPages } from './useServerList';
 import './admin.css';
+import { getLogoutDestination } from '../../utils/logoutNavigation';
 
-const NAV_ITEMS = [
-  { label: 'Overview', to: '/admin-dashboard', icon: 'dashboard', end: true },
-  { label: 'Manage Doctors', to: '/admin-dashboard/manage-doctors', icon: 'stethoscope' },
-  { label: 'Users & Appointments', to: '/admin-dashboard/manage-users-and-appointments', icon: 'calendar_month' },
-  { label: 'Contact Messages', to: '/admin-dashboard/messages', icon: 'mail', badge: true },
-  { label: 'Specialties & Clinics', to: '/admin-dashboard/catalog', icon: 'local_hospital' },
-  { label: 'Reports', to: '/admin-dashboard/reports', icon: 'bar_chart' },
-  { label: 'Admin Team', to: '/admin-dashboard/team', icon: 'admin_panel_settings' },
-  { label: 'My Profile', to: '/admin-dashboard/my-profile', icon: 'person' },
+const ADMIN_LISTS = [
+  ['/admin/doctors', { limit: 8, offset: 0 }],
+  ['/admin/patients', { limit: 8, offset: 0 }],
+  ['/appointments', { limit: 8, offset: 0 }],
+  ['/admin/contact-messages', { limit: 10, offset: 0 }],
+  ['/admin/users', { role: 'admin', limit: 10, offset: 0 }],
 ];
 
 const PAGE_TITLES = [
@@ -24,27 +35,80 @@ const PAGE_TITLES = [
   ['messages', 'Contact Messages'],
   ['catalog', 'Specialties & Clinics'],
   ['reports', 'Reports'],
+  ['billing', 'Billing & Subscriptions'],
   ['team', 'Admin Team'],
+  ['notifications', 'Notifications'],
 ];
 
-// The admin pages are wrapped by <RequireAdmin> in App.jsx, so this shell only renders for a verified admin.
 export default function AdminDashboard() {
-  return (
-    <DashboardProvider>
-      <AdminShell />
-    </DashboardProvider>
-  );
+  return <AdminShell />;
 }
 
 function AdminShell() {
-  const { stats } = useDashboard();
+  const queryClient = useQueryClient();
+  const statsQuery = useAdminStats();
+  const stats = statsQuery.data || {};
+  const unread = useUnreadCount().data?.unread ?? 0;
+  // Download every admin page once when the dashboard opens, so tabs open instantly.
+  useEffect(() => {
+    import('./AdminOverview');
+    import('./ManageDoctors');
+    import('./AdminManage');
+    import('./ContactMessages');
+    import('./CatalogManage');
+    import('./Reports');
+    import('./AdminBilling');
+    import('./AdminTeam');
+    import('./AdminProfile');
+    import('../Shared/NotificationsPage');
+  }, []);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { user, logout } = useAuth();
+  const { showToast } = useToast();
+  const location = useLocation();
+  const { pathname } = location;
   const pageTitle = PAGE_TITLES.find(([key]) => pathname.includes(key))?.[1] ?? 'Overview';
+  const userName = user?.full_name
+    || [user?.first_name, user?.last_name].filter(Boolean).join(' ')
+    || 'Administrator';
+
+  useEffect(() => {
+    const tasks = [
+      queryClient.prefetchQuery({
+        queryKey: queryKeys.admin.stats,
+        queryFn: ({ signal }) => getAdminStats(signal),
+        staleTime: ADMIN_CACHE_TIME,
+        gcTime: ADMIN_GC_TIME,
+      }),
+      queryClient.prefetchQuery({
+        queryKey: [...queryKeys.admin.activity, 10],
+        queryFn: ({ signal }) => getAdminActivity({ limit: 10, offset: 0 }, signal),
+        staleTime: ADMIN_CACHE_TIME,
+        gcTime: ADMIN_GC_TIME,
+      }),
+      ...ADMIN_LISTS.map(([path, params]) => prefetchServerListPages(queryClient, path, params)),
+      prefetchAdminRequest(queryClient, '/admin/doctors/counts'),
+      prefetchAdminRequest(queryClient, '/admin/patients/counts'),
+      prefetchAdminRequest(queryClient, '/specialties'),
+      prefetchAdminRequest(queryClient, '/admin/reports/appointments'),
+      prefetchAdminAllList(queryClient, '/admin/audit-logs', { limit: 100 }),
+      prefetchAdminAllList(queryClient, '/clinics', { limit: 100 }),
+      prefetchAdminAllList(queryClient, '/admin/patients', { limit: 100 }),
+      prefetchAdminAllList(queryClient, '/admin/doctors', { status: 'active', limit: 100 }),
+    ];
+
+    void Promise.all(tasks);
+  }, [queryClient]);
 
   const handleLogout = () => {
-    clearSession();
-    navigate('/login', { replace: true });
+    const redirectTo = getLogoutDestination(location);
+    logout();
+    showToast({
+      type: 'info',
+      title: 'Logged Out',
+      message: 'You have been logged out successfully. Stay safe & healthy!',
+    });
+    navigate(redirectTo, { replace: true });
   };
 
   return (
@@ -52,65 +116,18 @@ function AdminShell() {
       <Helmet>
         <title>Admin Dashboard | Clinika</title>
       </Helmet>
-
-      <div className="cl-pd-shell">
-        <aside className="cl-pd-sidebar">
-          <Link to="/" className="cl-pd-sidebar__brand" aria-label="Clinika home">
-            <img src={logoImg} alt="Clinika" />
-          </Link>
-
-          <nav className="cl-pd-nav" aria-label="Admin dashboard">
-            {NAV_ITEMS.map(({ label, to, icon, end, badge }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) => `cl-pd-nav__link ${isActive ? 'is-active' : ''}`}
-              >
-                <span className="material-symbols-outlined" aria-hidden="true">{icon}</span>
-                <span>{label}</span>
-                {badge && stats.newMessages > 0 && (
-                  <span className="cl-ad-nav-badge" aria-label={`${stats.newMessages} new`}>{stats.newMessages}</span>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-
-          <div className="cl-pd-sidebar__back">
-            <button
-              type="button"
-              className="cl-pd-nav__link"
-              style={{ width: '100%', border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--cl-error)' }}
-              onClick={handleLogout}
-            >
-              <span className="material-symbols-outlined" aria-hidden="true">logout</span>
-              <span>Logout</span>
-            </button>
-            <Link to="/" className="cl-pd-nav__link">
-              <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-              <span>Back to site</span>
-            </Link>
-          </div>
-        </aside>
-
-        <div className="cl-ad-main">
-          <header className="cl-ad-topbar">
-            <div className="cl-ad-crumbs">
-              <span>Admin Portal</span>
-              <span aria-hidden="true">/</span>
-              <strong>{pageTitle}</strong>
-            </div>
-            <span className="cl-ad-sync">
-              <i aria-hidden="true" />
-              Registry Database Sync: <strong>Real-time</strong>
-            </span>
-          </header>
-
-          <main className={`cl-ad-content ${pathname.includes('my-profile') ? 'cl-ad-content--narrow' : ''}`}>
-            <Outlet />
-          </main>
-        </div>
-      </div>
+      <DashboardLayout
+        role="admin"
+        portalLabel={dashboardNavConfig.admin.portalLabel}
+        pageTitle={pageTitle}
+        userName={userName}
+        userSubtitle={user?.email || 'Administrator'}
+        navItems={dashboardNavConfig.admin.items}
+        badge={stats.new_contact_messages || 0}
+        badges={{ unread }}
+        unread={unread}
+        onLogout={handleLogout}
+      />
     </>
   );
 }
