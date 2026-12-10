@@ -132,6 +132,14 @@ const visible = async (name) => (await call('GET', `/doctors?q=${encodeURICompon
     r = await call('POST', '/billing/dues/checkout', { token: setupC.token });
     check('no dues yet → 400', r.status === 400, r);
     await call('PATCH', `/appointments/${apptId}/cancel`, { token: setupC.token, body: { reason: 'smoke cleanup' } });
+
+    await call('PUT', `/doctors/${comm.res.data.doctor_id}`, { token: setupC.token, body: { offers_online: true } });
+    r = await call('POST', '/appointments', { token: patient, body: { doctor_id: found.id, appointment_date: na.appointment_date, start_time: na.start_time, consultation_type: 'online' } });
+    check('patient starts an online appointment payment', r.status === 201 && r.data.payment?.status === 'pending', r);
+    const billing = await call('GET', '/billing/me', { token: setupC.token });
+    check('patient unfinished payment is not shown as doctor pending payment', billing.status === 200 && billing.data.pending_payment === null, billing.data);
+    r = await call('GET', '/billing/payments', { token: setupC.token });
+    check('patient appointment payment is excluded from doctor payment history', r.status === 200 && !r.data.some((p) => p.purpose === 'appointment'), r.data);
     console.log('  (the commission is charged when a visit is marked completed, which is only possible after its start time)');
   }
 
