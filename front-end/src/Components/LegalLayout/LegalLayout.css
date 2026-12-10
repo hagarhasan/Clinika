@@ -1,4 +1,4 @@
-.cl-app-layout .cl-page {
+.cl-legal-page {
   width: 100%;
   min-height: 100%;
   padding: 32px 0 56px;
@@ -348,8 +348,8 @@
   color: var(--cl-on-primary, #fff);
 }
 
-:root[data-bs-theme="dark"] .cl-app-layout .cl-page,
-:root.theme-dark .cl-app-layout .cl-page {
+:root[data-bs-theme="dark"] .cl-legal-page,
+:root.theme-dark .cl-legal-page {
   background:
     radial-gradient(ellipse at 82% 0, rgba(37, 99, 235, 0.12), transparent 34%),
     var(--cl-bg, #0b1320);
@@ -362,7 +362,7 @@
 }
 
 @media (max-width: 767.98px) {
-  .cl-app-layout .cl-page {
+  .cl-legal-page {
     padding: 24px 0 40px;
   }
 

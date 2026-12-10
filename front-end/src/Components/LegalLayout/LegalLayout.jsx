@@ -52,7 +52,7 @@ export default function LegalLayout({
     };
 
     return (
-        <main className="cl-page">
+        <main className="cl-page cl-legal-page">
             <div className="container-fluid px-3 px-lg-5">
                 <div className="cl-page-inner">
                     {/* Breadcrumb */}
