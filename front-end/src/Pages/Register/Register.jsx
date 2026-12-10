@@ -539,7 +539,7 @@ useEffect(() => {
                       Terms of Service
                     </Link>
                     ,{" "}
-                    <Link to="/privacy-policy">
+                    <Link to="/privacy">
                       Privacy Policy
                     </Link>
                     , and understand Clinika is a
@@ -737,7 +737,7 @@ useEffect(() => {
 
           <div>
 
-            <Link to="/privacy-policy">
+            <Link to="/privacy">
               Privacy Policy
             </Link>
 

@@ -1,0 +1,426 @@
+.cl-app-layout .cl-page {
+  width: 100%;
+  min-height: 100%;
+  padding: 32px 0 56px;
+  background:
+    radial-gradient(ellipse at 82% 0, rgba(37, 99, 235, 0.08), transparent 34%),
+    var(--cl-bg, #f7f9fb);
+  color: var(--cl-text, #191c1e);
+}
+
+.cl-page-inner {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.cl-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 30px;
+  color: var(--cl-text-muted, #53606d);
+  font-size: 13px;
+}
+
+.cl-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--cl-primary, #0050cb);
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.cl-breadcrumb a:hover {
+  color: var(--cl-primary-hover, #003fa3);
+}
+
+.cl-breadcrumb > i {
+  color: var(--cl-text-muted, #53606d);
+  font-size: 10px;
+}
+
+.cl-page header {
+  max-width: 780px;
+  margin: 0 auto 34px;
+  text-align: center;
+}
+
+.cl-page .cl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border: 1px solid var(--cl-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--cl-surface-card, #fff);
+  color: var(--cl-primary, #0050cb);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.cl-page .cl-page-title {
+  margin: 18px 0 12px;
+  color: var(--cl-text, #191c1e);
+  font-size: clamp(30px, 4vw, 46px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.cl-page .cl-accent {
+  color: var(--cl-primary, #0050cb);
+}
+
+.cl-page .cl-page-intro {
+  max-width: 680px;
+  margin: 0 auto;
+  color: var(--cl-text-muted, #53606d);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.cl-meta {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.cl-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--cl-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--cl-surface-card, #fff);
+  color: var(--cl-text-muted, #53606d);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cl-meta-pill i {
+  color: var(--cl-primary, #0050cb);
+}
+
+.cl-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 24px;
+}
+
+.cl-feature-card {
+  min-height: 170px;
+  padding: 20px;
+  border: 1px solid var(--cl-border, #e2e8f0);
+  border-radius: 16px;
+  background: var(--cl-surface-card, #fff);
+  box-shadow: var(--cl-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.04));
+}
+
+.cl-page .cl-icon-box {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--cl-primary, #0050cb) 11%, transparent);
+  color: var(--cl-primary, #0050cb);
+}
+
+.cl-page .cl-feature-card h3 {
+  margin: 0 0 8px;
+  color: var(--cl-text, #191c1e);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.cl-page .cl-feature-card p {
+  margin: 0;
+  color: var(--cl-text-muted, #53606d);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cl-toc {
+  position: sticky;
+  top: 24px;
+  padding: 18px 12px;
+  border: 1px solid var(--cl-border, #e2e8f0);
+  border-radius: 16px;
+  background: var(--cl-surface-card, #fff);
+  box-shadow: var(--cl-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.04));
+}
+
+.cl-toc-title {
+  margin: 0 10px 12px;
+  color: var(--cl-text, #191c1e);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.cl-toc button {
+  width: 100%;
+  display: block;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--cl-text-muted, #53606d);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.cl-toc button:hover,
+.cl-toc button.active {
+  background: color-mix(in srgb, var(--cl-primary, #0050cb) 9%, transparent);
+  color: var(--cl-primary, #0050cb);
+}
+
+.cl-legal-card {
+  padding: 12px clamp(20px, 4vw, 42px);
+  border: 1px solid var(--cl-border, #e2e8f0);
+  border-radius: 20px;
+  background: var(--cl-surface-card, #fff);
+  box-shadow: var(--cl-shadow-card, 0 4px 20px -2px rgba(0, 0, 0, 0.05));
+}
+
+.cl-legal-section {
+  padding: 28px 0;
+  border-bottom: 1px solid var(--cl-border-subtle, #f1f5f9);
+  scroll-margin-top: 32px;
+}
+
+.cl-legal-section:last-child {
+  border-bottom: 0;
+}
+
+.cl-legal-section h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 16px;
+  color: var(--cl-text, #191c1e);
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.cl-sec-num {
+  flex: 0 0 auto;
+  color: var(--cl-primary, #0050cb);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.cl-legal-section p,
+.cl-legal-section li {
+  color: var(--cl-text-muted, #53606d);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.cl-legal-section p {
+  margin: 0 0 14px;
+}
+
+.cl-legal-section p:last-child {
+  margin-bottom: 0;
+}
+
+.cl-legal-section ul {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding-left: 22px;
+}
+
+.cl-legal-section li::marker {
+  color: var(--cl-primary, #0050cb);
+}
+
+.cl-legal-section strong {
+  color: var(--cl-text, #191c1e);
+}
+
+.cl-legal-section a {
+  color: var(--cl-primary, #0050cb);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cl-legal-section a:hover {
+  color: var(--cl-primary-hover, #003fa3);
+}
+
+.cl-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--cl-primary, #0050cb) 18%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--cl-primary, #0050cb) 6%, var(--cl-surface-card, #fff));
+  color: var(--cl-text-muted, #53606d);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.cl-callout > i {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--cl-primary, #0050cb);
+}
+
+.cl-contact-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 20px;
+  padding: 20px 22px;
+  border: 1px solid var(--cl-border, #e2e8f0);
+  border-radius: 16px;
+  background: var(--cl-surface-card, #fff);
+  box-shadow: var(--cl-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.04));
+}
+
+.cl-contact-text {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cl-contact-text .cl-icon-box {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.cl-contact-text h3 {
+  margin: 0 0 5px;
+  color: var(--cl-text, #191c1e);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.cl-contact-text p {
+  margin: 0;
+  color: var(--cl-text-muted, #53606d);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cl-page .cl-book-btn {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0 18px;
+  border: 1px solid var(--cl-primary, #0050cb);
+  border-radius: 10px;
+  background: var(--cl-primary, #0050cb);
+  color: var(--cl-on-primary, #fff);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.cl-page .cl-book-btn:hover {
+  transform: translateY(-1px);
+  background: var(--cl-primary-hover, #003fa3);
+  color: var(--cl-on-primary, #fff);
+}
+
+:root[data-bs-theme="dark"] .cl-app-layout .cl-page,
+:root.theme-dark .cl-app-layout .cl-page {
+  background:
+    radial-gradient(ellipse at 82% 0, rgba(37, 99, 235, 0.12), transparent 34%),
+    var(--cl-bg, #0b1320);
+}
+
+@media (max-width: 991.98px) {
+  .cl-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .cl-app-layout .cl-page {
+    padding: 24px 0 40px;
+  }
+
+  .cl-breadcrumb {
+    margin-bottom: 24px;
+  }
+
+  .cl-page header {
+    margin-bottom: 24px;
+  }
+
+  .cl-page .cl-page-intro {
+    font-size: 14px;
+  }
+
+  .cl-legal-card {
+    padding: 4px 20px;
+    border-radius: 16px;
+  }
+
+  .cl-legal-section {
+    padding: 23px 0;
+  }
+
+  .cl-contact-strip {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .cl-page .cl-book-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .cl-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cl-feature-card {
+    min-height: 0;
+  }
+
+  .cl-legal-card {
+    padding: 2px 16px;
+  }
+
+  .cl-legal-section h2 {
+    gap: 9px;
+    font-size: 18px;
+  }
+
+  .cl-legal-section p,
+  .cl-legal-section li {
+    font-size: 13px;
+  }
+
+  .cl-contact-strip {
+    padding: 17px;
+  }
+}

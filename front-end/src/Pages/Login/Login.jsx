@@ -476,7 +476,7 @@ const handleLogin = async (e) => {
           </div>
 
           <div className="clinika-privacy-links">
-            <Link to="/privacy-policy">
+            <Link to="/privacy">
               Privacy Notice
             </Link>
 
@@ -493,7 +493,7 @@ const handleLogin = async (e) => {
           © 2025 Clinika Health, Inc.
           <span>•</span>
 
-          <Link to="/privacy-policy">
+          <Link to="/privacy">
             Privacy &amp; Terms
           </Link>
         </footer>
