@@ -148,14 +148,14 @@ export default function Register() {
             <span>Back to Home</span>
           </Link>
 
-          <header className="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-4 mb-4 mb-lg-5">
+          <header className="register-intro d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-4 p-3 p-md-4 p-lg-5 mb-4 mb-lg-5">
             <div>
               <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle px-3 py-2">
                 <ShieldCheck size={14} className="me-1" aria-hidden="true" />
                 Secure healthcare access
               </span>
               <h1 className="display-6 fw-bold mt-3 mb-2">
-                Create your Clinika account
+                Create your <span className="text-primary">Clinika</span> account
               </h1>
               <p className="text-body-secondary mb-0">
                 Manage your healthcare appointments and connect with verified
@@ -183,13 +183,13 @@ export default function Register() {
                   <button
                     type="button"
                     className={`register-account-type btn w-100 h-100 text-start p-3 ${
-                      accountType === "patient" ? "btn-primary" : "btn-outline-primary"
+                      accountType === "patient" ? "is-selected" : ""
                     }`}
                     onClick={() => setAccountType("patient")}
                     aria-pressed={accountType === "patient"}
                   >
                     <span className="d-flex align-items-start gap-3">
-                      <span className="d-inline-flex align-items-center justify-content-center rounded-3 bg-white bg-opacity-25 p-2">
+                      <span className="register-account-icon d-inline-flex align-items-center justify-content-center rounded-3 p-2">
                         <UserRound size={22} aria-hidden="true" />
                       </span>
                       <span>
@@ -206,13 +206,13 @@ export default function Register() {
                   <button
                     type="button"
                     className={`register-account-type btn w-100 h-100 text-start p-3 ${
-                      accountType === "doctor" ? "btn-primary" : "btn-outline-primary"
+                      accountType === "doctor" ? "is-selected" : ""
                     }`}
                     onClick={() => setAccountType("doctor")}
                     aria-pressed={accountType === "doctor"}
                   >
                     <span className="d-flex align-items-start gap-3">
-                      <span className="d-inline-flex align-items-center justify-content-center rounded-3 bg-white bg-opacity-25 p-2">
+                      <span className="register-account-icon d-inline-flex align-items-center justify-content-center rounded-3 p-2">
                         <Stethoscope size={22} aria-hidden="true" />
                       </span>
                       <span>
@@ -226,8 +226,8 @@ export default function Register() {
                 </div>
               </div>
 
-              <div className="card border-0 shadow-sm">
-                <div className="card-body p-3 p-md-4 border-bottom">
+              <div className="card register-panel overflow-hidden">
+                <div className="card-body register-panel-heading p-3 p-md-4 border-bottom">
                   <div className="d-flex align-items-center justify-content-between gap-3">
                     <div>
                       <h2 className="h4 fw-bold mb-1">
@@ -490,7 +490,7 @@ export default function Register() {
 
                   <button
                     type="submit"
-                    className="btn btn-primary btn-lg w-100 d-flex align-items-center justify-content-center gap-2"
+                    className="register-submit btn btn-primary btn-lg w-100 d-flex align-items-center justify-content-center gap-2"
                     disabled={loading || Boolean(doctorDone)}
                   >
                     <span>
@@ -548,7 +548,7 @@ export default function Register() {
             </section>
 
             <aside className="col-12 col-lg-5 col-xl-4">
-              <div className="card border-0 shadow-sm overflow-hidden">
+              <div className="card register-panel overflow-hidden">
                 <div className="card-body d-flex align-items-center justify-content-between gap-3">
                   <span className="small fw-semibold text-body-secondary text-uppercase">
                     Trust &amp; transparency
@@ -559,17 +559,19 @@ export default function Register() {
                   </span>
                 </div>
 
-                <div className="ratio ratio-16x9">
-                  <img
-                    className="register-doctor-photo"
-                    src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=700"
-                    alt="Female doctor in a medical clinic"
-                  />
-                  <div className="register-doctor-caption d-flex flex-column justify-content-end p-3">
-                    <strong className="text-white">Dr. Salma Mansour, MD</strong>
-                    <span className="small text-white">
-                      Consultant Cardiologist · New Cairo
-                    </span>
+                <div className="register-doctor-media">
+                  <div className="ratio ratio-16x9">
+                    <img
+                      className="register-doctor-photo"
+                      src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=700"
+                      alt="Female doctor in a medical clinic"
+                    />
+                    <div className="register-doctor-caption d-flex flex-column justify-content-end p-3">
+                      <strong className="text-white">Dr. Salma Mansour, MD</strong>
+                      <span className="small text-white">
+                        Consultant Cardiologist · New Cairo
+                      </span>
+                    </div>
                   </div>
                   <span className="position-absolute top-0 end-0 m-3 badge rounded-pill bg-body text-primary p-2">
                     <BadgeCheck size={17} aria-label="Verified practitioner" />

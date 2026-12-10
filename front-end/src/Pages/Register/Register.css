@@ -1,11 +1,81 @@
 .register-page {
   min-height: 100vh;
-  background-color: var(--cl-bg, var(--bs-body-bg));
+  background:
+    radial-gradient(ellipse at 92% 3%, rgba(23, 105, 224, 0.1), transparent 32%),
+    var(--cl-bg, var(--bs-body-bg));
   color: var(--cl-text, var(--bs-body-color));
+}
+
+.register-intro {
+  border: 1px solid var(--cl-border, #e2e8f0);
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(ellipse at 90% 12%, rgba(201, 225, 255, 0.55), transparent 35%),
+    linear-gradient(135deg, var(--cl-surface-card, #fff), var(--cl-bg, #f7f9fb));
+  box-shadow: var(--cl-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.04));
+}
+
+.register-panel {
+  border: 1px solid var(--cl-border, #e2e8f0);
+  border-radius: 1.25rem;
+  background-color: var(--cl-surface-card, var(--bs-body-bg));
+  color: var(--cl-text, var(--bs-body-color));
+  box-shadow: var(--cl-shadow-card, 0 10px 32px rgba(33, 61, 96, 0.06));
+}
+
+.register-panel-heading {
+  background-color: color-mix(in srgb, var(--cl-primary, #1769e0) 4%, var(--cl-surface-card, #fff));
 }
 
 .register-account-type {
   min-height: 100%;
+  border: 1px solid var(--cl-border, #e2e8f0);
+  border-radius: 1rem;
+  background-color: var(--cl-surface-card, var(--bs-body-bg));
+  color: var(--cl-text, var(--bs-body-color));
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.register-account-type:hover {
+  border-color: var(--cl-primary, #1769e0);
+  background-color: var(--cl-surface-card, var(--bs-body-bg));
+  color: var(--cl-text, var(--bs-body-color));
+}
+
+.register-account-type.is-selected {
+  border-color: var(--cl-primary, #1769e0);
+  background-color: color-mix(in srgb, var(--cl-primary, #1769e0) 7%, var(--cl-surface-card, #fff));
+  color: var(--cl-text, var(--bs-body-color));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-primary, #1769e0) 12%, transparent);
+}
+
+.register-account-icon {
+  flex: 0 0 auto;
+  background-color: color-mix(in srgb, var(--cl-primary, #1769e0) 11%, transparent);
+  color: var(--cl-primary, #1769e0);
+}
+
+.register-account-type.is-selected .register-account-icon {
+  background-color: var(--cl-primary, #1769e0);
+  color: var(--cl-on-primary, #fff);
+}
+
+.register-page .form-control,
+.register-page .form-select {
+  min-height: 48px;
+}
+
+.register-page .btn-primary {
+  --bs-btn-bg: #1769e0;
+  --bs-btn-border-color: #1769e0;
+  --bs-btn-hover-bg: #0e55c3;
+  --bs-btn-hover-border-color: #0e55c3;
+  --bs-btn-active-bg: #0e55c3;
+  --bs-btn-active-border-color: #0e55c3;
+}
+
+.register-doctor-media {
+  position: relative;
 }
 
 .register-doctor-photo {
